@@ -1,0 +1,31 @@
+---
+# Broken on purpose: the image tag does not exist (ImagePullBackOff).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: demo
+  labels:
+    app.kubernetes.io/name: checkout
+    app.kubernetes.io/part-of: kagent-platform-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: checkout
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: checkout
+    spec:
+      containers:
+        - name: checkout
+          image: nginx:1.27.99-does-not-exist
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
