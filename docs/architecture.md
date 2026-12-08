@@ -29,7 +29,7 @@ sequenceDiagram
 |---|---|---|
 | `platform-coordinator` | the two specialist agents | inspect the cluster directly, or claim a fix was applied |
 | `k8s-triage-agent` | `k8s_get_available_api_resources`, `k8s_get_resources`, `k8s_describe_resource` | change cluster state |
-| `manifest-reviewer-agent` | none (reasoning only) | invent fields that are not in its input |
+| `manifest-reviewer-agent` | `k8s_get_resources` (fetches the live manifest itself) | change cluster state, invent fields, or ask the user for the manifest |
 
 All agents use the `default-model-config` ModelConfig that the kagent chart creates for the default provider (Anthropic, set in `platform/kagent/values.yaml`).
 

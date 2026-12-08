@@ -15,14 +15,17 @@ make down
 | `make kagent` exits with "ANTHROPIC_API_KEY is not set" | `echo ${ANTHROPIC_API_KEY:+set}` | Export the key in the same shell and re-run |
 | Agent not `Ready` | `kubectl get agents -n kagent`, then `kubectl describe agent <name> -n kagent` | Usually a missing model secret: re-run `make kagent` with the key set |
 | `make ask` hangs or errors | `kubectl get pods -n kagent` | Wait for the controller and the agent pods; check `kubectl logs -n kagent deploy/kagent-controller` |
+| `make ask` ends with `state=failed` and `401 invalid x-api-key` | The stored key's length: `kubectl get secret -n kagent kagent-anthropic -o jsonpath='{.data.ANTHROPIC_API_KEY}' \| base64 -d \| wc -c` | A real key is ~100 characters. Re-run `make kagent` with the right key (see "Rotate the API key") |
+| `make ask` ends with `state=input-required` | `kubectl logs -n kagent deploy/<agent>` and look for `ask_user` | An agent is asking a human for input. Give it a read-only tool to look the data up, and tell it never to ask |
+| `kagent invoke` fails with `invalid params` | `kagent version` | The CLI and server versions differ. Use `make ask`, which talks A2A directly |
 | `no matches for kind "Agent"` | `kubectl get crd agents.kagent.dev` | Run `make crds` |
 | Dry run fails with `unknown field` | The field name against the 0.x API reference | Fix the YAML. Do not switch to 1.x syntax (ADR-0002) |
 | UI not reachable | `kubectl get svc -n kagent kagent-ui` | Re-run `make ui`; make sure port 8080 is free |
 
 ## Rotate the API key
 
+Copy the key to your clipboard, then run the command below. `$(pbpaste)` keeps the key out of your shell history; `pbcopy < /dev/null` clears the clipboard afterwards (macOS):
+
 ```bash
-export ANTHROPIC_API_KEY=<new key>
-make kagent   # helm upgrade re-renders the secret
-kubectl rollout restart deploy -n kagent
+ANTHROPIC_API_KEY="$(pbpaste)" make kagent && kubectl rollout restart deploy -n kagent && pbcopy < /dev/null
 ```

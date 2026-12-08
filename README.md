@@ -23,7 +23,7 @@ flowchart LR
 |---|---|---|
 | `platform-coordinator` | Breaks the operator's question into steps and delegates to specialist agents | [`agents/platform-coordinator.yaml`](agents/platform-coordinator.yaml) |
 | `k8s-triage-agent` | Investigates workloads with **read-only** Kubernetes tools | [`agents/k8s-triage-agent.yaml`](agents/k8s-triage-agent.yaml) |
-| `manifest-reviewer-agent` | Reviews manifests for reliability and security standards (no tools) | [`agents/manifest-reviewer-agent.yaml`](agents/manifest-reviewer-agent.yaml) |
+| `manifest-reviewer-agent` | Fetches a workload's live manifest (read-only) and reviews it for reliability and security standards | [`agents/manifest-reviewer-agent.yaml`](agents/manifest-reviewer-agent.yaml) |
 | Demo workloads | Intentionally broken apps for the agents to diagnose | [`demo/`](demo) |
 
 kagent's built-in agents are disabled ([ADR-0004](docs/adr/0004-disable-built-in-agents.md)), so these three are the only agents in the cluster.
@@ -32,7 +32,7 @@ More detail: [`docs/architecture.md`](docs/architecture.md).
 
 ## Quickstart
 
-Prerequisites: Docker, [kind](https://kind.sigs.k8s.io), kubectl, Helm 3.8+, and an Anthropic API key.
+Prerequisites: Docker, [kind](https://kind.sigs.k8s.io), kubectl, Helm 3.8+, Python 3.9+ (standard library only, for `make ask`), and an Anthropic API key.
 
 ```bash
 export ANTHROPIC_API_KEY=...   # read from your shell; never written to disk by this repo
@@ -42,7 +42,38 @@ make ui                        # kagent UI on http://localhost:8080
 make down                      # delete the cluster
 ```
 
-Run `make help` to see every target.
+Run `make help` to see every target. `make ask` calls the coordinator over A2A with [`scripts/ask.py`](scripts/ask.py), so it doesn't depend on the kagent CLI version.
+
+## Demo
+
+A real run against the [`catalog`](demo/catalog.yaml) workload, which is broken on purpose. The coordinator delegates to both specialists:
+
+```text
+$ make ask Q="catalog in the demo namespace has 0/2 ready replicas. What's wrong, and is the manifest production-ready?"
+[platform-coordinator] state=completed delegated_to=k8s-triage-agent -> manifest-reviewer-agent
+
+## Summary
+The catalog deployment has 0/2 ready replicas because the readiness probe is misconfigured:
+it's probing port 8080, but the nginx container is listening on port 80. Beyond this immediate
+failure, the manifest lacks liveness probes, security hardening, resource limits, and
+availability guarantees.
+
+## Root cause and evidence
+The readiness probe attempts to connect to http://:8080/ but receives "connection refused"
+errors repeatedly. The deployment specifies Port: 80/TCP, creating a mismatch. Both pods are
+running but marked ContainersReady: False.
+
+## Hardening recommendations
+1. Readiness probe port (High): change probe to port: 80 to match the container's port
+2. CPU limit (High): add resources.limits.cpu
+3. Liveness probe (High): add an httpGet liveness probe on port 80
+4. Security context (High): runAsNonRoot, allowPrivilegeEscalation: false, readOnlyRootFilesystem
+5. PodDisruptionBudget (High): minAvailable: 1
+6. Image pinning (Medium): pin nginx:1.27 to a patch version or digest
+...
+```
+
+The output is trimmed. Answers vary slightly between runs, but the root cause stays the same.
 
 ## Repository layout
 
