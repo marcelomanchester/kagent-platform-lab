@@ -13,7 +13,8 @@ A local lab that runs a multi-agent system on Kubernetes with kagent. Everything
 3. **Keep kagent pinned.** The version lives in one place: `KAGENT_VERSION` in the [`Makefile`](Makefile). Resources use `kagent.dev/v1alpha2`. Do not upgrade to 1.x (`api.kagent.dev/v1alpha3`) without a new ADR. See [ADR-0002](docs/adr/0002-pin-kagent-0x.md).
 4. **Only this repo's agents run in the cluster.** The chart's built-in agents are disabled in `platform/kagent/values.yaml`. When bumping `KAGENT_VERSION`, check `helm show values` for new built-in agents and disable them too. See [ADR-0004](docs/adr/0004-disable-built-in-agents.md).
 5. **Validate before you finish.** Run `make lint` (yamllint + kubeconform). If you changed anything under `agents/`, `demo/` or `platform/`, also run `make validate`, a server-side dry run against the real kagent CRDs on kind.
-6. **Small, conventional commits.** Use `feat:`, `fix:`, `docs:`, `ci:`, `chore:` and `refactor:`, one logical change per commit.
+6. **Keep the eval green.** Any change to an agent, prompt, model or demo scenario must pass `make eval` (needs a running lab with a key). Paste the scorecard into the PR. New scenarios follow [`eval/README.md`](eval/README.md).
+7. **Small, conventional commits.** Use `feat:`, `fix:`, `docs:`, `ci:`, `chore:` and `refactor:`, one logical change per commit.
 
 ## Layout and ownership
 
@@ -45,6 +46,8 @@ make lint       # yamllint + kubeconform (no cluster needed)
 make validate   # kind + kagent CRDs + server-side dry run of agents and demo
 make up         # full lab (needs ANTHROPIC_API_KEY)
 make ask Q="…"  # invoke the coordinator
+make eval       # score agents on every scenario (RUNS=3, ONLY=<id>)
+python3 -m unittest discover -s scripts   # grader tests, no cluster needed
 make down       # delete the cluster
 ```
 
