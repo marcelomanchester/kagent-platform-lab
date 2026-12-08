@@ -49,6 +49,31 @@ class GradeTest(unittest.TestCase):
         self.assertIn("state=input-required", failures)
 
 
+class SessionReuseTest(unittest.TestCase):
+    @staticmethod
+    def run_with(*sessions):
+        return {"id": "s", "passed": True, "failures": [], "specialist_sessions": list(sessions)}
+
+    def test_shared_specialist_session_fails_both_runs(self):
+        # The leak found in the first RUNS=2 eval: one triage session behind every run.
+        results = [self.run_with("triage-1", "review-1"), self.run_with("triage-1", "review-2")]
+        ev.flag_session_reuse(results)
+        self.assertTrue(all(not r["passed"] for r in results))
+        self.assertIn("shared by 2 runs", results[0]["failures"][0])
+
+    def test_isolated_sessions_pass(self):
+        results = [self.run_with("triage-1", "review-1"), self.run_with("triage-2", "review-2")]
+        ev.flag_session_reuse(results)
+        self.assertTrue(all(r["passed"] for r in results))
+
+    def test_specialist_sessions_are_read_from_delegation_results(self):
+        task = {"history": [{"parts": [
+            {"kind": "data", "data": {"name": "x", "response": {"subagent_session_id": "abc"}}},
+            {"kind": "data", "data": {"name": "y", "response": {"result": "no session"}}},
+        ]}]}
+        self.assertEqual(ev.specialist_sessions(task), {"abc"})
+
+
 class UsageTest(unittest.TestCase):
     def test_task_usage_sums_coordinator_calls(self):
         task = {"metadata": {"adk_user_id": "u"}, "history": [

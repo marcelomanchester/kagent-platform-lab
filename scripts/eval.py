@@ -7,7 +7,9 @@ over A2A. A run passes when:
   - the coordinator delegated to every expected specialist,
   - every `expect_all` group matches the answer (each group is a list of
     case-insensitive regexes; one match per group is enough),
-  - no `forbid` regex matches.
+  - no `forbid` regex matches,
+  - no specialist session is shared with another run (a shared session leaks
+    context from one investigation into the next).
 
 Token usage is summed over the coordinator's own model calls and the
 specialists' sessions (read from the kagent controller API), then priced with
@@ -90,16 +92,21 @@ def session_usage(session_id: str, user_id: str, since: str, seen: set[str]) -> 
     return prompt, output
 
 
+def specialist_sessions(task: dict) -> set[str]:
+    sessions: set[str] = set()
+    for message in task.get("history", []):
+        sessions |= _subagent_sessions(message.get("parts", []))
+    return sessions
+
+
 def task_usage(task: dict, since: str) -> tuple[int, int]:
     prompt = output = 0
-    sessions: set[str] = set()
     for message in task.get("history", []):
         p, o = _usage((message.get("metadata") or {}).get("adk_usage_metadata"))
         prompt, output = prompt + p, output + o
-        sessions |= _subagent_sessions(message.get("parts", []))
     user_id = (task.get("metadata") or {}).get("adk_user_id", "admin@kagent.dev")
     seen: set[str] = set()
-    for session_id in sessions:
+    for session_id in specialist_sessions(task):
         p, o = session_usage(session_id, user_id, since, seen)
         prompt, output = prompt + p, output + o
     return prompt, output
@@ -120,6 +127,25 @@ def grade(scenario: dict, state: str, delegated: list[str], text: str) -> list[s
         if re.search(pattern, text, re.IGNORECASE):
             failures.append(f"forbidden /{pattern}/")
     return failures
+
+
+def flag_session_reuse(results: list[dict]) -> None:
+    """Fail runs that share a specialist session with another run.
+
+    Every investigation must start from a clean specialist context. A shared
+    session means earlier investigations are re-sent with each new one: cost
+    grows with every question, and earlier answers can leak into later ones.
+    """
+    users: dict[str, list[dict]] = {}
+    for r in results:
+        for session in r.get("specialist_sessions", []):
+            users.setdefault(session, []).append(r)
+    for session, runs in users.items():
+        if len(runs) > 1:
+            for r in runs:
+                r["passed"] = False
+                r["failures"].append(
+                    f"specialist session …{session[-8:]} shared by {len(runs)} runs (context leaks between investigations)")
 
 
 def run_scenario(agent: str, scenario: dict, price: dict | None) -> dict:
@@ -148,7 +174,8 @@ def run_scenario(agent: str, scenario: dict, price: dict | None) -> dict:
         cost = (prompt * price["input"] + output * price["output"]) / 1_000_000
     return {
         "id": scenario["id"], "passed": not failures, "failures": failures, "state": state,
-        "delegated_to": delegated, "latency_s": round(latency, 1),
+        "delegated_to": delegated, "specialist_sessions": sorted(specialist_sessions(task)),
+        "latency_s": round(latency, 1),
         "input_tokens": prompt, "output_tokens": output,
         "cost_usd": round(cost, 4) if cost is not None else None, "answer": text,
     }
@@ -195,6 +222,7 @@ def main() -> int:
         for attempt in range(1, args.runs + 1):
             print(f"-> {scenario['id']} (run {attempt}/{args.runs})", file=sys.stderr, flush=True)
             results.append(run_scenario(config["agent"], scenario, price))
+    flag_session_reuse(results)
 
     report = summarize(results, model)
     print(report)
