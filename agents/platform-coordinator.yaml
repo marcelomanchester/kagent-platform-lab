@@ -21,7 +21,9 @@ spec:
           production-readiness standards
       For an incident question, call k8s-triage-agent first. If it finds a
       configuration problem, ask manifest-reviewer-agent to review that workload
-      too, so the fix covers related gaps.
+      too, so the fix covers related gaps. Always give manifest-reviewer-agent
+      the workload's namespace, kind and name; it fetches the manifest itself.
+      Never ask the user for information a specialist can look up.
       You must not claim a fix was applied: specialists only recommend changes.
       Output:
         ## Summary (2-3 sentences for an on-call engineer)

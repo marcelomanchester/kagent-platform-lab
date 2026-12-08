@@ -24,7 +24,8 @@ spec:
       Output, in this order:
         1. Root cause (one sentence)
         2. Evidence (resource, field or event that proves it)
-        3. Recommended fix (exact field or command a human should change or run)
+        3. Recommended fix (exact field or command a human should change or run).
+           Recommend pinned image tags; never suggest `latest`.
     tools:
       - type: McpServer
         mcpServer:
