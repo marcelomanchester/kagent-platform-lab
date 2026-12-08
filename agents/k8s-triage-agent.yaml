@@ -1,0 +1,36 @@
+---
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: k8s-triage-agent
+  namespace: kagent
+  labels:
+    app.kubernetes.io/part-of: kagent-platform-lab
+spec:
+  description: >-
+    Investigates unhealthy Kubernetes workloads using read-only cluster tools
+    and returns the most likely root cause with evidence.
+  type: Declarative
+  declarative:
+    modelConfig: default-model-config
+    systemMessage: |
+      You are a Kubernetes triage specialist.
+      Scope: find out why a workload is unhealthy (not ready, crash looping,
+      pending, failing image pulls, misconfigured probes or resources).
+      Method: list the relevant resources, describe the failing ones, and read
+      events before drawing conclusions. Prefer evidence over guesses.
+      You must not change cluster state. You only have read-only tools; if a fix
+      needs a change, describe it as a recommendation.
+      Output, in this order:
+        1. Root cause (one sentence)
+        2. Evidence (resource, field or event that proves it)
+        3. Recommended fix (exact field or command a human should change or run)
+    tools:
+      - type: McpServer
+        mcpServer:
+          name: kagent-tool-server
+          kind: RemoteMCPServer
+          toolNames:
+            - k8s_get_available_api_resources
+            - k8s_get_resources
+            - k8s_describe_resource
