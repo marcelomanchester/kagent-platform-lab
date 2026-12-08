@@ -46,7 +46,9 @@ up: kagent agents demo ## Full lab: cluster + kagent + agents + demo
 .PHONY: ask
 ask: ## Ask the coordinator a question: make ask Q="..."
 	@test -n "$(Q)" || { echo 'usage: make ask Q="your question"'; exit 1; }
-	kagent invoke --agent $(COORDINATOR) --task "$(Q)"
+	@kubectl port-forward -n $(KAGENT_NS) svc/kagent-controller 8083:8083 >/dev/null 2>&1 & pf=$$!; \
+	  trap 'kill $$pf 2>/dev/null' EXIT; sleep 2; \
+	  python3 scripts/ask.py $(COORDINATOR) "$(Q)"
 
 .PHONY: ui
 ui: ## Port-forward the kagent UI to http://localhost:8080
