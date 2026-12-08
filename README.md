@@ -98,6 +98,10 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr):
 - [ADR-0003](docs/adr/0003-read-only-tools-by-default.md): agents get read-only tools by default
 - [ADR-0004](docs/adr/0004-disable-built-in-agents.md): disable kagent's built-in agents, so only this repo's agents run
 
+## Roadmap
+
+Planned work, ordered by impact, is in [ROADMAP.md](ROADMAP.md).
+
 ## License
 
 [MIT](LICENSE)
