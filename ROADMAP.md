@@ -37,18 +37,18 @@ Each item is a GitHub issue with a milestone and labels; track progress on the [
 
 ## Milestone 4: Agent platform (from one lab to a reusable platform)
 
-Starts after the eval harness (item 3) exists, because both items below are decided by eval results.
+Starts after the eval harness (item 3) exists, because every item below is decided by eval results.
 
 | # | Item | Effort | Why it matters | Done when |
 |---|---|---|---|---|
 | [#15](https://github.com/marcelomanchester/kagent-platform-lab/issues/15) | **Multi-model agents**: one `ModelConfig` per provider (Anthropic, plus OpenAI or Gemini, plus a local model through Ollama). Each agent picks its model (for example Haiku for specialists, Sonnet for the coordinator, a local model for no-egress runs), with a fallback when a provider is down | M | Model choice becomes an engineering decision backed by data (quality, latency, cost), and avoids lock-in to one provider | ADR with an eval comparison table per model; switching an agent's model is a one-line change |
 | [#16](https://github.com/marcelomanchester/kagent-platform-lab/issues/16) | **Skills registry**: agents load reusable skills (versioned `SKILL.md` bundles, such as runbooks or triage playbooks) from a registry instead of hard-coding everything in system messages. Skills are pinned by version or digest, and only reviewed skills are allowed | L | Separates *what an agent knows* from *what it is*, the way platforms separate libraries from services. Treats skills as a supply-chain risk: they are instructions, so they get pinning, review and provenance | Two agents share one skill from the registry; an unpinned or unreviewed skill is rejected; ADR covers the trust model. Check kagent 0.10.x skill support first and record the result in the ADR |
+| [#18](https://github.com/marcelomanchester/kagent-platform-lab/issues/18) | **Migrate to kagent 1.x on Agent Substrate**: run agents on Substrate, the 1.x runtime (`AgentTemplate` + `Harness` + `Agent`, `api.kagent.dev/v1alpha3`). Prerequisites: upgrade the kind node from Kubernetes 1.34 to 1.37+, add PostgreSQL, and prove agent-as-tool works on 1.x (not yet documented) before migrating | L | Shows a version migration done the platform way: spike, ADR, migrate behind green CI and evals, keep a rollback path. Substrate harnesses (including Claude- and Codex-based ones) let agents mix runtimes, which builds on #15 | New ADR supersedes ADR-0002; agents on `v1alpha3` validated against the 1.x CRDs; `make eval` passes at least as well as on 0.10.x |
 
 ## Later
 
 - **agentgateway integration** ([#17](https://github.com/marcelomanchester/kagent-platform-lab/issues/17)): route agent-to-agent (A2A) and agent-to-tool (MCP) traffic through [agentgateway](https://agentgateway.dev) for authentication, per-agent authorization, rate limits and one place to observe traffic. Natural next step after NetworkPolicies (item 9) and multi-model agents (item 15)
 - **Cloud path**: OpenTofu module for EKS + Karpenter, with a cost estimate (only once the local story is complete)
-- **kagent 1.x migration plan**: supersede ADR-0002 once 1.x documents agent-as-tool
 - **Dev Container / Codespaces**: try the lab with one click
 - **Write-up**: blog or LinkedIn post on the design and the eval results; a talk proposal for the next KCD
 
