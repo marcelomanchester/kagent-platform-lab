@@ -1,0 +1,49 @@
+# Architecture
+
+## Request flow
+
+```mermaid
+sequenceDiagram
+    actor Op as Operator
+    participant C as platform-coordinator
+    participant T as k8s-triage-agent
+    participant R as manifest-reviewer-agent
+    participant TS as kagent-tool-server (MCP)
+    participant K as Kubernetes API
+
+    Op->>C: "catalog has 0/2 ready replicas. What's wrong?"
+    C->>T: delegate (agent as tool)
+    T->>TS: k8s_get_resources / k8s_describe_resource
+    TS->>K: read-only API calls
+    K-->>TS: pods, events
+    TS-->>T: resource details
+    T-->>C: root cause + evidence + fix
+    C->>R: review the catalog deployment
+    R-->>C: hardening gaps
+    C-->>Op: merged report
+```
+
+## Agents
+
+| Agent | Tools | Must not |
+|---|---|---|
+| `platform-coordinator` | the two specialist agents | inspect the cluster directly, or claim a fix was applied |
+| `k8s-triage-agent` | `k8s_get_available_api_resources`, `k8s_get_resources`, `k8s_describe_resource` | change cluster state |
+| `manifest-reviewer-agent` | none (reasoning only) | invent fields that are not in its input |
+
+All agents use the `default-model-config` ModelConfig that the kagent chart creates for the default provider (Anthropic, set in `platform/kagent/values.yaml`).
+
+## Trust boundaries
+
+- **API key:** read from `$ANTHROPIC_API_KEY` at `make up` and stored by the chart as a Kubernetes Secret in `kagent`. Never in Git.
+- **Cluster access:** only through `kagent-tool-server`, and each agent lists exactly the tools it may call (ADR-0003).
+- **Untrusted input:** resource names, events and logs reach the model. That is why agents have no write tools.
+
+## Validation ladder
+
+| Layer | Where | What it proves |
+|---|---|---|
+| yamllint + kubeconform | `make lint`, CI | Valid YAML; core Kubernetes resources match their schemas |
+| Server-side dry run | `make validate`, CI on kind | kagent resources match the **pinned** CRDs exactly |
+| Secret scan | CI (gitleaks) | No credentials in history |
+| Live run | `make up` + `make ask` | Delegation and tool calls work end to end |
