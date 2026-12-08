@@ -1,0 +1,8 @@
+---
+# Local lab cluster. One control plane and one worker keep it light enough for a laptop.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: kagent-lab
+nodes:
+  - role: control-plane
+  - role: worker

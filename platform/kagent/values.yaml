@@ -1,0 +1,5 @@
+---
+# Helm values for the kagent chart (version pinned in the Makefile: KAGENT_VERSION).
+# The API key is NOT set here. `make up` passes it from $ANTHROPIC_API_KEY at install time.
+providers:
+  default: anthropic

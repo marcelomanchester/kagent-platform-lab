@@ -1,0 +1,69 @@
+SHELL := /usr/bin/env bash
+.SHELLFLAGS := -eu -o pipefail -c
+.DEFAULT_GOAL := help
+
+CLUSTER        ?= kagent-lab
+KAGENT_VERSION ?= 0.10.7
+KAGENT_NS      ?= kagent
+CHART_REPO     := oci://ghcr.io/kagent-dev/kagent/helm
+COORDINATOR    ?= platform-coordinator
+
+.PHONY: help
+help: ## List targets
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+.PHONY: cluster
+cluster: ## Create the kind cluster (idempotent)
+	@kind get clusters | grep -qx '$(CLUSTER)' || kind create cluster --config kind/cluster.yaml
+	@kubectl config use-context kind-$(CLUSTER) >/dev/null
+
+.PHONY: crds
+crds: cluster ## Install the pinned kagent CRDs
+	helm upgrade --install kagent-crds $(CHART_REPO)/kagent-crds \
+	  --version $(KAGENT_VERSION) --namespace $(KAGENT_NS) --create-namespace --wait
+
+.PHONY: kagent
+kagent: crds ## Install kagent (needs ANTHROPIC_API_KEY in the environment)
+	@test -n "$${ANTHROPIC_API_KEY:-}" || { echo "ANTHROPIC_API_KEY is not set"; exit 1; }
+	@helm upgrade --install kagent $(CHART_REPO)/kagent \
+	  --version $(KAGENT_VERSION) --namespace $(KAGENT_NS) \
+	  -f platform/kagent/values.yaml \
+	  --set providers.anthropic.apiKey="$${ANTHROPIC_API_KEY}" \
+	  --wait --timeout 10m
+
+.PHONY: agents
+agents: ## Apply the lab agents
+	kubectl apply -k agents/
+
+.PHONY: demo
+demo: ## Apply the broken demo workloads
+	kubectl apply -k demo/
+
+.PHONY: up
+up: kagent agents demo ## Full lab: cluster + kagent + agents + demo
+	@echo "Lab is up. Try: make ask Q=\"Why is checkout in the demo namespace not ready?\""
+
+.PHONY: ask
+ask: ## Ask the coordinator a question: make ask Q="..."
+	@test -n "$(Q)" || { echo 'usage: make ask Q="your question"'; exit 1; }
+	kagent invoke --agent $(COORDINATOR) --task "$(Q)"
+
+.PHONY: ui
+ui: ## Port-forward the kagent UI to http://localhost:8080
+	kubectl port-forward -n $(KAGENT_NS) svc/kagent-ui 8080:8080
+
+.PHONY: lint
+lint: ## yamllint + kubeconform (no cluster needed)
+	yamllint -s .
+	kubeconform -strict -summary -ignore-missing-schemas \
+	  -skip Kustomization kind agents demo
+
+.PHONY: validate
+validate: crds ## Server-side dry run of agents and demo against the real kagent CRDs
+	kubectl apply --dry-run=server -k agents/
+	kubectl apply -f demo/namespace.yaml  # dry runs cannot target a namespace that does not exist yet
+	kubectl apply --dry-run=server -k demo/
+
+.PHONY: down
+down: ## Delete the kind cluster
+	kind delete cluster --name $(CLUSTER)
