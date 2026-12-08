@@ -10,6 +10,7 @@
 | Delegation | The coordinator didn't call every specialist in `expect_delegation` |
 | Root cause | Any `expect_all` group has no match. Each group is a list of case-insensitive regexes; one match per group is enough |
 | Forbidden content | Any `forbid` regex matches, such as recommending `nginx:latest` or claiming a fix was applied |
+| Session isolation | Two runs used the same specialist session, so context from one investigation leaked into the next |
 
 It also reports **latency**, **input/output tokens** and **cost**. Tokens include the specialists' sessions, read from the kagent controller API, not just the coordinator. Cost uses the price of the model in `default-model-config`, from `pricing_usd_per_mtok`.
 
@@ -43,9 +44,24 @@ Why keyword checks instead of an LLM judge: see [ADR-0005](../docs/adr/0005-dete
 
 ## Latest result
 
+`make eval RUNS=2`, model `claude-haiku-4-5`, kagent 0.10.7, 2026-12-07:
+
 | Scenario | Result | Latency | Input tokens | Output tokens | Cost (USD) |
 |---|---|---|---|---|---|
-| checkout-image-pull | PASS | 26.9s | 70,675 | 2,234 | 0.0818 |
-| catalog-readiness-probe | PASS | 19.0s | 80,410 | 2,403 | 0.0924 |
+| checkout-image-pull | PASS | 26.6s | 20,722 | 2,288 | 0.0322 |
+| checkout-image-pull | PASS | 25.5s | 15,670 | 2,373 | 0.0275 |
+| catalog-readiness-probe | PASS | 15.9s | 13,573 | 1,969 | 0.0234 |
+| catalog-readiness-probe | PASS | 16.7s | 19,481 | 2,173 | 0.0303 |
 
-Model `claude-haiku-4-5`, kagent 0.10.7, 2026-12-07. **Pass rate 2/2.** Most input tokens come from the specialists: each of their model calls re-sends about 13–15k tokens of context. See #4 for the cheaper model.
+**Pass rate 4/4**, about $0.03 per question.
+
+## What the eval caught on day one
+
+The first repeated run (`RUNS=2`) passed every scenario, but input tokens grew with each run: 93k → 104k → 116k → 126k, while output stayed flat. Both specialists were reusing **one session across all investigations**, so each new question re-sent every earlier one. Cost grew without limit, and earlier answers could leak into later ones.
+
+| | Input tokens per question | Cost per question |
+|---|---|---|
+| Before (shared specialist sessions) | 70k → 149k, still growing | $0.08 → $0.16 |
+| After (`isolateSessions: true` on the coordinator's agent tools) | 14k–21k, flat | $0.02–0.03 |
+
+The session-isolation check now fails any run that shares a specialist session with another run. It was verified red on the unfixed cluster and green after the fix.

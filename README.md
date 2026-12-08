@@ -82,10 +82,10 @@ Agent quality is measured, not assumed. `make eval` runs every demo scenario and
 
 | Scenario | Result | Latency | Cost (USD) |
 |---|---|---|---|
-| checkout-image-pull | PASS | 26.9s | 0.0818 |
-| catalog-readiness-probe | PASS | 19.0s | 0.0924 |
+| checkout-image-pull | PASS | 26.6s | 0.0322 |
+| catalog-readiness-probe | PASS | 15.9s | 0.0234 |
 
-`claude-haiku-4-5`, pass rate 2/2. How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
+`claude-haiku-4-5`, pass rate 4/4 over two runs each. On its first day the eval caught specialists sharing one session across investigations; isolating sessions cut cost per question by about 80% ([details](eval/README.md#what-the-eval-caught-on-day-one)). How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
 
 ## Repository layout
 
