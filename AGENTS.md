@@ -1,0 +1,54 @@
+# AGENTS.md
+
+Instructions for AI coding agents (Claude Code, Codex, Cursor, and others) working in this repository. Humans should read it too: it is the short version of how the repo works.
+
+## What this repo is
+
+A local lab that runs a multi-agent system on Kubernetes with kagent. Everything is declarative: Kubernetes YAML, a kind cluster config, Helm values and a Makefile. There is no application code to compile.
+
+## Golden rules
+
+1. **Never commit secrets.** LLM API keys come from the shell environment (`ANTHROPIC_API_KEY`) and reach the cluster through `make`. Never write a key into YAML, Helm values, docs or commit messages. If you find one, stop and tell the human.
+2. **Agents get read-only tools by default.** Do not give an agent a mutating tool (`k8s_apply_manifest`, `k8s_delete_resource`, `k8s_patch_resource`, and similar) unless an ADR says so and the tool sets `requireApproval`. See [ADR-0003](docs/adr/0003-read-only-tools-by-default.md).
+3. **Keep kagent pinned.** The version lives in one place: `KAGENT_VERSION` in the [`Makefile`](Makefile). Resources use `kagent.dev/v1alpha2`. Do not upgrade to 1.x (`api.kagent.dev/v1alpha3`) without a new ADR. See [ADR-0002](docs/adr/0002-pin-kagent-0x.md).
+4. **Validate before you finish.** Run `make lint` (yamllint + kubeconform). If you changed anything under `agents/`, `demo/` or `platform/`, also run `make validate`, a server-side dry run against the real kagent CRDs on kind.
+5. **Small, conventional commits.** Use `feat:`, `fix:`, `docs:`, `ci:`, `chore:` and `refactor:`, one logical change per commit.
+
+## Layout and ownership
+
+| Path | Contents | Notes |
+|---|---|---|
+| `agents/` | kagent `Agent` resources plus `kustomization.yaml` | One agent per file, named after `metadata.name` |
+| `demo/` | Intentionally broken workloads in namespace `demo` | Keep each one broken in exactly **one** documented way |
+| `platform/kagent/` | Helm values for the kagent chart | No secrets here |
+| `kind/` | kind cluster config | Kubernetes version pinned through the node image |
+| `docs/adr/` | Architecture Decision Records | Next number = highest + 1; never rewrite an accepted ADR, supersede it |
+| `.github/workflows/` | CI | CI must stay green; do not skip jobs |
+
+## Writing a new agent
+
+Use the `add-agent` skill in [`.claude/skills/add-agent/SKILL.md`](.claude/skills/add-agent/SKILL.md). Coding agents that don't read Claude skills can still follow it as a checklist. In short:
+
+- `apiVersion: kagent.dev/v1alpha2`, `kind: Agent`, `namespace: kagent`, `spec.type: Declarative`
+- `spec.description` is required in practice: the coordinator uses it to decide when to delegate
+- The system message states the agent's scope, what it must **not** do, and the output format
+- Kubernetes tools come from the `kagent-tool-server` `RemoteMCPServer`, listed by name under `toolNames`
+- Add the file to `agents/kustomization.yaml`, and register the agent as a tool in `platform-coordinator` if the coordinator should delegate to it
+- Update the agent table in `README.md`
+
+## Commands
+
+```bash
+make help       # list targets
+make lint       # yamllint + kubeconform (no cluster needed)
+make validate   # kind + kagent CRDs + server-side dry run of agents and demo
+make up         # full lab (needs ANTHROPIC_API_KEY)
+make ask Q="…"  # invoke the coordinator
+make down       # delete the cluster
+```
+
+## Style
+
+- YAML: 2-space indent, explicit `namespace` on every namespaced resource, labels `app.kubernetes.io/part-of: kagent-platform-lab`
+- Docs in English, short sentences, tables over long lists
+- Prefer editing existing files over adding new ones
