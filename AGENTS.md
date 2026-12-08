@@ -11,8 +11,9 @@ A local lab that runs a multi-agent system on Kubernetes with kagent. Everything
 1. **Never commit secrets.** LLM API keys come from the shell environment (`ANTHROPIC_API_KEY`) and reach the cluster through `make`. Never write a key into YAML, Helm values, docs or commit messages. If you find one, stop and tell the human.
 2. **Agents get read-only tools by default.** Do not give an agent a mutating tool (`k8s_apply_manifest`, `k8s_delete_resource`, `k8s_patch_resource`, and similar) unless an ADR says so and the tool sets `requireApproval`. See [ADR-0003](docs/adr/0003-read-only-tools-by-default.md).
 3. **Keep kagent pinned.** The version lives in one place: `KAGENT_VERSION` in the [`Makefile`](Makefile). Resources use `kagent.dev/v1alpha2`. Do not upgrade to 1.x (`api.kagent.dev/v1alpha3`) without a new ADR. See [ADR-0002](docs/adr/0002-pin-kagent-0x.md).
-4. **Validate before you finish.** Run `make lint` (yamllint + kubeconform). If you changed anything under `agents/`, `demo/` or `platform/`, also run `make validate`, a server-side dry run against the real kagent CRDs on kind.
-5. **Small, conventional commits.** Use `feat:`, `fix:`, `docs:`, `ci:`, `chore:` and `refactor:`, one logical change per commit.
+4. **Only this repo's agents run in the cluster.** The chart's built-in agents are disabled in `platform/kagent/values.yaml`. When bumping `KAGENT_VERSION`, check `helm show values` for new built-in agents and disable them too. See [ADR-0004](docs/adr/0004-disable-built-in-agents.md).
+5. **Validate before you finish.** Run `make lint` (yamllint + kubeconform). If you changed anything under `agents/`, `demo/` or `platform/`, also run `make validate`, a server-side dry run against the real kagent CRDs on kind.
+6. **Small, conventional commits.** Use `feat:`, `fix:`, `docs:`, `ci:`, `chore:` and `refactor:`, one logical change per commit.
 
 ## Layout and ownership
 

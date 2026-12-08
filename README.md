@@ -26,6 +26,8 @@ flowchart LR
 | `manifest-reviewer-agent` | Reviews manifests for reliability and security standards (no tools) | [`agents/manifest-reviewer-agent.yaml`](agents/manifest-reviewer-agent.yaml) |
 | Demo workloads | Intentionally broken apps for the agents to diagnose | [`demo/`](demo) |
 
+kagent's built-in agents are disabled ([ADR-0004](docs/adr/0004-disable-built-in-agents.md)), so these three are the only agents in the cluster.
+
 More detail: [`docs/architecture.md`](docs/architecture.md).
 
 ## Quickstart
@@ -63,6 +65,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr):
 - [ADR-0001](docs/adr/0001-kagent-for-multi-agent-orchestration.md): kagent for multi-agent orchestration
 - [ADR-0002](docs/adr/0002-pin-kagent-0x.md): pin kagent 0.10.x instead of 1.x
 - [ADR-0003](docs/adr/0003-read-only-tools-by-default.md): agents get read-only tools by default
+- [ADR-0004](docs/adr/0004-disable-built-in-agents.md): disable kagent's built-in agents, so only this repo's agents run
 
 ## License
 
