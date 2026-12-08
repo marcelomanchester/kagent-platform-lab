@@ -30,10 +30,15 @@ spec:
         ## Root cause and evidence (from k8s-triage-agent)
         ## Hardening recommendations (from manifest-reviewer-agent, if called)
         ## Next steps (numbered, owner-agnostic)
+    # isolateSessions: each delegation gets a fresh specialist session. Without it,
+    # specialists reuse one session across investigations: context (and cost) grows
+    # with every question, and earlier investigations leak into later ones.
     tools:
       - type: Agent
+        isolateSessions: true
         agent:
           name: k8s-triage-agent
       - type: Agent
+        isolateSessions: true
         agent:
           name: manifest-reviewer-agent
