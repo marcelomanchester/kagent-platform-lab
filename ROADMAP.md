@@ -32,10 +32,19 @@ Effort: **S** < 2h · **M** half a day · **L** 1–2 days.
 | 12 | **Alert-driven investigation**: Prometheus fires `KubeDeploymentReplicasMismatch` → Alertmanager webhook → coordinator investigates → report posted as a GitHub issue or Slack message | L | Turns a chat demo into an on-call workflow. The most memorable item for recruiters | Demo video: break a workload, get the report automatically |
 | 13 | **Human-in-the-loop remediation agent**: proposes a patch with `requireApproval`; nothing applies without a click (ADR-0005) | M | Shows the safe path to write access, building on ADR-0003 | Approval flow recorded in the README |
 | 14 | **Backstage catalog**: `catalog-info.yaml` for each agent, with owner, tools and ADR links | S | Internal developer platform skills, matching your CV | Backstage entities validate |
-| 15 | **Per-agent models**: Haiku for the specialists, Sonnet for the coordinator, driven by eval results | S | Model choice as an engineering decision backed by data | ADR + eval comparison table |
+
+## Milestone 4: Agent platform (from one lab to a reusable platform)
+
+Starts after the eval harness (item 3) exists, because both items below are decided by eval results.
+
+| # | Item | Effort | Why it matters | Done when |
+|---|---|---|---|---|
+| 15 | **Multi-model agents**: one `ModelConfig` per provider (Anthropic, plus OpenAI or Gemini, plus a local model through Ollama). Each agent picks its model (for example Haiku for specialists, Sonnet for the coordinator, a local model for no-egress runs), with a fallback when a provider is down | M | Model choice becomes an engineering decision backed by data (quality, latency, cost), and avoids lock-in to one provider | ADR with an eval comparison table per model; switching an agent's model is a one-line change |
+| 16 | **Skills registry**: agents load reusable skills (versioned `SKILL.md` bundles, such as runbooks or triage playbooks) from a registry instead of hard-coding everything in system messages. Skills are pinned by version or digest, and only reviewed skills are allowed | L | Separates *what an agent knows* from *what it is*, the way platforms separate libraries from services. Treats skills as a supply-chain risk: they are instructions, so they get pinning, review and provenance | Two agents share one skill from the registry; an unpinned or unreviewed skill is rejected; ADR covers the trust model. Check kagent 0.10.x skill support first and record the result in the ADR |
 
 ## Later
 
+- **agentgateway integration**: route agent-to-agent (A2A) and agent-to-tool (MCP) traffic through [agentgateway](https://agentgateway.dev) for authentication, per-agent authorization, rate limits and one place to observe traffic. Natural next step after NetworkPolicies (item 9) and multi-model agents (item 15)
 - **Cloud path**: OpenTofu module for EKS + Karpenter, with a cost estimate (only once the local story is complete)
 - **kagent 1.x migration plan**: supersede ADR-0002 once 1.x documents agent-as-tool
 - **Dev Container / Codespaces**: try the lab with one click
