@@ -35,6 +35,9 @@ jobs:
       - name: Lint
         run: make lint
 
+      - name: Eval grader unit tests
+        run: python3 -m unittest discover -s scripts -v
+
   validate:
     name: server-side dry run on kind
     runs-on: ubuntu-latest
