@@ -32,7 +32,7 @@ Each item is a GitHub issue with a milestone and labels; track progress on the [
 | # | Item | Effort | Why it matters | Done when |
 |---|---|---|---|---|
 | [#12](https://github.com/marcelomanchester/kagent-platform-lab/issues/12) | **Alert-driven investigation**: Prometheus fires `KubeDeploymentReplicasMismatch` → Alertmanager webhook → coordinator investigates → report posted as a GitHub issue or Slack message | L | Turns a chat demo into an on-call workflow. The most memorable item for recruiters | Demo video: break a workload, get the report automatically |
-| [#13](https://github.com/marcelomanchester/kagent-platform-lab/issues/13) | **Human-in-the-loop remediation agent**: proposes a patch with `requireApproval`; nothing applies without a click (ADR-0005) | M | Shows the safe path to write access, building on ADR-0003 | Approval flow recorded in the README |
+| [#13](https://github.com/marcelomanchester/kagent-platform-lab/issues/13) | **Human-in-the-loop remediation agent**: proposes a patch with `requireApproval`; nothing applies without a click (new ADR) | M | Shows the safe path to write access, building on ADR-0003 | Approval flow recorded in the README |
 | [#14](https://github.com/marcelomanchester/kagent-platform-lab/issues/14) | **Backstage catalog**: `catalog-info.yaml` for each agent, with owner, tools and ADR links | S | Internal developer platform skills, matching your CV | Backstage entities validate |
 
 ## Milestone 4: Agent platform (from one lab to a reusable platform)

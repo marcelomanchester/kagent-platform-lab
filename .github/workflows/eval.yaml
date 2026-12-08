@@ -1,0 +1,67 @@
+---
+# Live agent eval: real model calls, so it runs on demand and needs the
+# ANTHROPIC_API_KEY repository secret. The scorecard lands in the job summary.
+name: eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Runs per scenario (more runs show flakiness)
+        default: "1"
+        required: true
+      min_pass:
+        description: Minimum pass rate (0-1) for the job to succeed
+        default: "1.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: agent eval on kind
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the API key secret is set
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: test -n "$ANTHROPIC_API_KEY" || { echo "::error::Set the ANTHROPIC_API_KEY repository secret"; exit 1; }
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: kagent-lab
+          config: kind/cluster.yaml
+
+      - name: Install kagent, agents and demo workloads
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          make up
+          kubectl wait agents --all -n kagent --for=condition=Ready --timeout=10m
+          kubectl wait pods -n demo -l app.kubernetes.io/name=catalog --for=condition=PodScheduled --timeout=5m
+
+      - name: Run eval
+        env:
+          RUNS: ${{ inputs.runs }}
+          MIN_PASS: ${{ inputs.min_pass }}
+        run: |
+          kubectl port-forward -n kagent svc/kagent-controller 8083:8083 >/dev/null 2>&1 &
+          sleep 3
+          python3 scripts/eval.py --runs "$RUNS" --min-pass "$MIN_PASS"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval/results/
+          if-no-files-found: ignore

@@ -38,6 +38,7 @@ Prerequisites: Docker, [kind](https://kind.sigs.k8s.io), kubectl, Helm 3.8+, Pyt
 export ANTHROPIC_API_KEY=...   # read from your shell; never written to disk by this repo
 make up                        # kind cluster + kagent 0.10.7 + agents + demo workloads
 make ask Q="Why is the checkout deployment in the demo namespace not ready?"
+make eval                      # score the agents on every demo scenario
 make ui                        # kagent UI on http://localhost:8080
 make down                      # delete the cluster
 ```
@@ -75,6 +76,17 @@ running but marked ContainersReady: False.
 
 The output is trimmed. Answers vary slightly between runs, but the root cause stays the same.
 
+## Eval
+
+Agent quality is measured, not assumed. `make eval` runs every demo scenario and checks state, delegation, root cause and forbidden content, then reports latency, tokens and cost:
+
+| Scenario | Result | Latency | Cost (USD) |
+|---|---|---|---|
+| checkout-image-pull | PASS | 26.6s | 0.0322 |
+| catalog-readiness-probe | PASS | 15.9s | 0.0234 |
+
+`claude-haiku-4-5`, pass rate 4/4 over two runs each. On its first day the eval caught specialists sharing one session across investigations; isolating sessions cut cost per question by about 80% ([details](eval/README.md#what-the-eval-caught-on-day-one)). How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
+
 ## Repository layout
 
 ```
@@ -86,6 +98,8 @@ The output is trimmed. Answers vary slightly between runs, but the root cause st
 ├── platform/kagent/          # pinned kagent Helm values
 ├── agents/                   # kagent Agent resources (kustomize)
 ├── demo/                     # broken workloads for the agents to diagnose
+├── eval/                     # eval scenarios and expected root causes
+├── scripts/                  # ask.py (A2A client), eval.py (harness) + tests
 └── docs/                     # architecture, ADRs, runbook
 ```
 
@@ -97,6 +111,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr):
 - [ADR-0002](docs/adr/0002-pin-kagent-0x.md): pin kagent 0.10.x instead of 1.x
 - [ADR-0003](docs/adr/0003-read-only-tools-by-default.md): agents get read-only tools by default
 - [ADR-0004](docs/adr/0004-disable-built-in-agents.md): disable kagent's built-in agents, so only this repo's agents run
+- [ADR-0005](docs/adr/0005-deterministic-eval-grading.md): grade agent evals with deterministic checks first
 
 ## Roadmap
 

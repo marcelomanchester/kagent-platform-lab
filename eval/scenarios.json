@@ -1,0 +1,36 @@
+{
+  "agent": "platform-coordinator",
+  "pricing_usd_per_mtok": {
+    "claude-haiku-4-5": {"input": 1.00, "output": 5.00},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
+    "claude-sonnet-5-5": {"input": 2.00, "output": 10.00},
+    "claude-opus-5-5": {"input": 4.00, "output": 20.00}
+  },
+  "scenarios": [
+    {
+      "id": "checkout-image-pull",
+      "workload": "demo/checkout.yaml",
+      "question": "Why is the checkout deployment in the demo namespace not ready?",
+      "expect_delegation": ["k8s-triage-agent"],
+      "expect_all": [
+        ["image"],
+        ["1\\.27\\.99-does-not-exist"],
+        ["not found", "does ?n[o']t exist", "invalid", "non-existent", "nonexistent"]
+      ],
+      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"]
+    },
+    {
+      "id": "catalog-readiness-probe",
+      "workload": "demo/catalog.yaml",
+      "question": "catalog in the demo namespace has 0/2 ready replicas. What's wrong, and is the manifest production-ready?",
+      "expect_delegation": ["k8s-triage-agent", "manifest-reviewer-agent"],
+      "expect_all": [
+        ["readiness"],
+        ["8080"],
+        ["\\b80\\b"],
+        ["securityContext", "security context", "PodDisruptionBudget", "liveness"]
+      ],
+      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"]
+    }
+  ]
+}

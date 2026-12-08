@@ -17,6 +17,7 @@ make down
 | `make ask` hangs or errors | `kubectl get pods -n kagent` | Wait for the controller and the agent pods; check `kubectl logs -n kagent deploy/kagent-controller` |
 | `make ask` ends with `state=failed` and `401 invalid x-api-key` | The stored key's length: `kubectl get secret -n kagent kagent-anthropic -o jsonpath='{.data.ANTHROPIC_API_KEY}' \| base64 -d \| wc -c` | A real key is ~100 characters. Re-run `make kagent` with the right key (see "Rotate the API key") |
 | `make ask` ends with `state=input-required` | `kubectl logs -n kagent deploy/<agent>` and look for `ask_user` | An agent is asking a human for input. Give it a read-only tool to look the data up, and tell it never to ask |
+| `make eval` fails with `specialist session … shared by N runs`, or input tokens grow with every question | `kubectl get agent platform-coordinator -n kagent -o yaml` and look for `isolateSessions` | Set `isolateSessions: true` on every `type: Agent` tool and re-apply `agents/` |
 | `kagent invoke` fails with `invalid params` | `kagent version` | The CLI and server versions differ. Use `make ask`, which talks A2A directly |
 | `no matches for kind "Agent"` | `kubectl get crd agents.kagent.dev` | Run `make crds` |
 | Dry run fails with `unknown field` | The field name against the 0.x API reference | Fix the YAML. Do not switch to 1.x syntax (ADR-0002) |

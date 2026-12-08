@@ -55,7 +55,7 @@ description: Scaffold a new kagent Agent in this lab, wire it into the platform-
    ```
 
 4. Add a row to the agent table in `README.md` and to the agent section of `docs/architecture.md`.
-5. Run `make lint`, then `make validate`.
+5. Run `make lint`, then `make validate`, then `make eval`. If the agent handles a new kind of problem, add a scenario for it first (see `eval/README.md`).
 6. Commit as `feat(agents): add <name>`.
 
 ## Checks before finishing

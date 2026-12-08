@@ -31,6 +31,8 @@ sequenceDiagram
 | `k8s-triage-agent` | `k8s_get_available_api_resources`, `k8s_get_resources`, `k8s_describe_resource` | change cluster state |
 | `manifest-reviewer-agent` | `k8s_get_resources` (fetches the live manifest itself) | change cluster state, invent fields, or ask the user for the manifest |
 
+The coordinator calls its specialists with `isolateSessions: true`, so every delegation starts with a fresh specialist session. Without it, specialists reuse one session across investigations: context and cost grow with every question, and one investigation can leak into the next. `make eval` fails if two runs share a session.
+
 All agents use the `default-model-config` ModelConfig that the kagent chart creates for the default provider (Anthropic, set in `platform/kagent/values.yaml`).
 
 ## Trust boundaries
