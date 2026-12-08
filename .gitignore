@@ -10,3 +10,7 @@ secrets/
 kubeconfig*
 *.log
 .DS_Store
+
+# Eval output (scorecards are published in CI summaries and PRs)
+eval/results/
+__pycache__/

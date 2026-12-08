@@ -50,6 +50,12 @@ ask: ## Ask the coordinator a question: make ask Q="..."
 	  trap 'kill $$pf 2>/dev/null' EXIT; sleep 2; \
 	  python3 scripts/ask.py $(COORDINATOR) "$(Q)"
 
+.PHONY: eval
+eval: demo ## Score the agents on every demo scenario: make eval [RUNS=3] [ONLY=<scenario-id>]
+	@kubectl port-forward -n $(KAGENT_NS) svc/kagent-controller 8083:8083 >/dev/null 2>&1 & pf=$$!; \
+	  trap 'kill $$pf 2>/dev/null' EXIT; sleep 2; \
+	  python3 scripts/eval.py --runs $(or $(RUNS),1) $(if $(ONLY),--only $(ONLY))
+
 .PHONY: ui
 ui: ## Port-forward the kagent UI to http://localhost:8080
 	kubectl port-forward -n $(KAGENT_NS) svc/kagent-ui 8080:8080
