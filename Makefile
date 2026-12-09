@@ -50,8 +50,20 @@ ask: ## Ask the coordinator a question: make ask Q="..."
 	  trap 'kill $$pf 2>/dev/null' EXIT; sleep 2; \
 	  python3 scripts/ask.py $(COORDINATOR) "$(Q)"
 
+.PHONY: demo-fresh
+# Kubernetes keeps events for about an hour. On a lab that has been up longer, the
+# original pull and probe errors are gone and only BackOff events remain, so the
+# agents see weaker evidence than in CI (fresh cluster). Restart the demo so every
+# eval starts from the same evidence, and wait for the image pull error to show up.
+demo-fresh: demo ## Restart the demo workloads so their failure events are recent
+	@kubectl rollout restart deployment -n demo >/dev/null
+	@for i in $$(seq 1 30); do \
+	  kubectl get events -n demo --field-selector reason=Failed -o jsonpath='{.items[*].message}' \
+	    | grep -q 'not found' && exit 0; sleep 2; \
+	done; echo "warning: no fresh image pull error in namespace demo after 60s" >&2
+
 .PHONY: eval
-eval: demo ## Score the agents on every demo scenario: make eval [RUNS=3] [ONLY=<scenario-id>]
+eval: demo-fresh ## Score the agents on every demo scenario: make eval [RUNS=3] [ONLY=<scenario-id>]
 	@kubectl port-forward -n $(KAGENT_NS) svc/kagent-controller 8083:8083 >/dev/null 2>&1 & pf=$$!; \
 	  trap 'kill $$pf 2>/dev/null' EXIT; sleep 2; \
 	  python3 scripts/eval.py --runs $(or $(RUNS),1) $(if $(ONLY),--only $(ONLY))
