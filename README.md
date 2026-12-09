@@ -80,12 +80,12 @@ The output is trimmed. Answers vary slightly between runs, but the root cause st
 
 Agent quality is measured, not assumed. `make eval` runs every demo scenario and checks state, delegation, root cause and forbidden content, then reports latency, tokens and cost:
 
-| Scenario | Result | Latency | Cost (USD) |
+| Model | Pass rate | Median latency | Cost per question |
 |---|---|---|---|
-| checkout-image-pull | PASS | 26.6s | 0.0322 |
-| catalog-readiness-probe | PASS | 15.9s | 0.0234 |
+| `claude-haiku-5-5` (default) | 6/6 | 37.4s | **$0.0065** |
+| `claude-haiku-4-5` (chart default) | 6/6 | 24.4s | $0.0291 |
 
-`claude-haiku-4-5`, pass rate 4/4 over two runs each. On its first day the eval caught specialists sharing one session across investigations; isolating sessions cut cost per question by about 80% ([details](eval/README.md#what-the-eval-caught-on-day-one)). How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
+Three runs per scenario on each model, same cluster and agents. Haiku 5.5 keeps the pass rate at about a fifth of the cost, but it's slower and writes longer answers ([ADR-0006](docs/adr/0006-default-model-haiku-5-5.md)). On its first day the eval caught specialists sharing one session across investigations; isolating sessions cut cost per question by about 80% ([details](eval/README.md#what-the-eval-caught-on-day-one)). How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
 
 ## Repository layout
 
@@ -112,6 +112,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr):
 - [ADR-0003](docs/adr/0003-read-only-tools-by-default.md): agents get read-only tools by default
 - [ADR-0004](docs/adr/0004-disable-built-in-agents.md): disable kagent's built-in agents, so only this repo's agents run
 - [ADR-0005](docs/adr/0005-deterministic-eval-grading.md): grade agent evals with deterministic checks first
+- [ADR-0006](docs/adr/0006-default-model-haiku-5-5.md): use `claude-haiku-5-5` as the default model
 
 ## Roadmap
 

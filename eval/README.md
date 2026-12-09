@@ -44,16 +44,33 @@ Why keyword checks instead of an LLM judge: see [ADR-0005](../docs/adr/0005-dete
 
 ## Latest result
 
-`make eval RUNS=2`, model `claude-haiku-4-5`, kagent 0.10.7, 2026-12-07:
+`make eval RUNS=3`, model `claude-haiku-5-5`, kagent 0.10.7, 2026-12-09:
 
 | Scenario | Result | Latency | Input tokens | Output tokens | Cost (USD) |
 |---|---|---|---|---|---|
-| checkout-image-pull | PASS | 26.6s | 20,722 | 2,288 | 0.0322 |
-| checkout-image-pull | PASS | 25.5s | 15,670 | 2,373 | 0.0275 |
-| catalog-readiness-probe | PASS | 15.9s | 13,573 | 1,969 | 0.0234 |
-| catalog-readiness-probe | PASS | 16.7s | 19,481 | 2,173 | 0.0303 |
+| checkout-image-pull | PASS | 39.1s | 29,999 | 7,849 | 0.0069 |
+| checkout-image-pull | PASS | 38.0s | 27,654 | 7,832 | 0.0067 |
+| checkout-image-pull | PASS | 36.7s | 27,393 | 7,432 | 0.0065 |
+| catalog-readiness-probe | PASS | 33.3s | 22,915 | 6,656 | 0.0056 |
+| catalog-readiness-probe | PASS | 36.5s | 24,683 | 7,489 | 0.0062 |
+| catalog-readiness-probe | PASS | 41.5s | 30,763 | 8,347 | 0.0072 |
 
-**Pass rate 4/4**, about $0.03 per question.
+**Pass rate 6/6**, about $0.0065 per question.
+
+## Comparing models
+
+To compare models, run the eval once per model on the same cluster. Switch the model with `helm upgrade --reuse-values --set providers.anthropic.model=<model>` (this keeps the stored API key), restart the agent deployments, then run `make eval RUNS=3`. Add the model's prices to `pricing_usd_per_mtok` first.
+
+| Model | Pass rate | Median latency | Input tokens (avg) | Output tokens (avg) | Cost per question (avg) |
+|---|---|---|---|---|---|
+| `claude-haiku-4-5` | 6/6 | 24.4s | 18,198 | 2,188 | $0.0291 |
+| `claude-haiku-5-5` | 6/6 | 37.4s | 27,234 | 7,600 | $0.0065 |
+
+Haiku 5.5 costs a tenth as much per token, but it writes about 3.5x more output, so it ends up about 4.5x cheaper per question, not 10x. Decision and trade-offs: [ADR-0006](../docs/adr/0006-default-model-haiku-5-5.md).
+
+## Fresh evidence for every run
+
+`make eval` restarts the demo workloads first (`make demo-fresh`). Kubernetes keeps events for about an hour, so on a lab that has been up for a while the original `ErrImagePull … not found` event is gone and only `BackOff` events remain. With that weaker evidence, one Haiku 5.5 run correctly refused to claim the tag doesn't exist, and the grader marked it as a failure. CI never saw this because it always starts a fresh cluster. Restarting the demo gives every run, local or in CI, the same evidence.
 
 ## What the eval caught on day one
 
