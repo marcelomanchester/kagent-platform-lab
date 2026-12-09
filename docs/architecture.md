@@ -33,7 +33,7 @@ sequenceDiagram
 
 The coordinator calls its specialists with `isolateSessions: true`, so every delegation starts with a fresh specialist session. Without it, specialists reuse one session across investigations: context and cost grow with every question, and one investigation can leak into the next. `make eval` fails if two runs share a session.
 
-All agents use the `default-model-config` ModelConfig that the kagent chart creates for the default provider (Anthropic, set in `platform/kagent/values.yaml`).
+All agents use the `default-model-config` ModelConfig that the kagent chart creates for the default provider (Anthropic, `claude-haiku-5-5`, set in `platform/kagent/values.yaml`; see [ADR-0006](adr/0006-default-model-haiku-5-5.md)).
 
 ## Trust boundaries
 
