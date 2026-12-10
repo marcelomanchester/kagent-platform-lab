@@ -3,6 +3,11 @@
 # The API key is NOT set here. `make up` passes it from $ANTHROPIC_API_KEY at install time.
 providers:
   default: anthropic
+  anthropic:
+    # Chart default is claude-haiku-4-5. Haiku 5.5 costs a tenth as much per token
+    # (USD 0.10 / 0.50 per million input / output tokens) and passes the same eval.
+    # Cost per question from real runs: eval/README.md.
+    model: claude-haiku-5-5
 
 # Only this repo's agents (agents/) run in the lab. The chart's built-in agents are
 # disabled so every agent in the cluster is declared, reviewed and versioned here.
