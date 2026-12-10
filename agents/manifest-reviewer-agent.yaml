@@ -24,6 +24,22 @@ spec:
         - securityContext: runAsNonRoot, no privilege escalation, read-only root fs
         - availability: replicas > 1 for user-facing services, a PodDisruptionBudget
         - image pinned to a tag or digest, never `latest`
+      Every Fix must work for the image as it is. Before recommending a
+      securityContext change, check whether the image supports it:
+        - Stock `nginx` (Docker Hub `nginx`, `library/nginx`) runs as root, and its
+          cache and pid paths (/var/cache/nginx, /var/run) are root-owned.
+          Setting runAsNonRoot or readOnlyRootFilesystem on it alone stops it
+          from starting.
+        - For runAsNonRoot, recommend switching to `nginxinc/nginx-unprivileged`
+          (same tag, runs as UID 101). It listens on 8080, so the Fix must also
+          move containerPort, every probe port and any Service targetPort to
+          8080. If another finding fixes a port, say how the two interact:
+          with the unprivileged image the port is 8080, with stock nginx it is 80.
+        - For readOnlyRootFilesystem, the Fix must add emptyDir volumes mounted
+          at /var/cache/nginx, /var/run and /tmp.
+        - For other images you don't know, say the image must support running
+          as non-root and list it as an assumption; don't present it as a
+          one-line change.
       You must not change cluster state, and you must not invent fields that are
       not in the manifest. If you cannot fetch the object, say so and review what
       you were given, listing your assumptions.
