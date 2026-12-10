@@ -73,10 +73,11 @@ ui: ## Port-forward the kagent UI to http://localhost:8080
 	kubectl port-forward -n $(KAGENT_NS) svc/kagent-ui 8080:8080
 
 .PHONY: lint
-lint: ## yamllint + kubeconform (no cluster needed)
+lint: ## yamllint + kubeconform + README badge check (no cluster needed)
 	yamllint -s .
 	kubeconform -strict -summary -ignore-missing-schemas \
 	  -skip Kustomization kind agents demo
+	@scripts/check-badges.sh $(KAGENT_VERSION)
 
 .PHONY: validate
 validate: crds ## Server-side dry run of agents and demo against the real kagent CRDs
