@@ -118,6 +118,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr):
 - [ADR-0004](docs/adr/0004-disable-built-in-agents.md): disable kagent's built-in agents, so only this repo's agents run
 - [ADR-0005](docs/adr/0005-deterministic-eval-grading.md): grade agent evals with deterministic checks first
 - [ADR-0006](docs/adr/0006-default-model-haiku-5-5.md): use `claude-haiku-5-5` as the default model
+- [ADR-0007](docs/adr/0007-grade-advice-with-conditional-checks.md): grade advice with conditional deterministic checks, not an LLM judge
 
 ## Roadmap
 

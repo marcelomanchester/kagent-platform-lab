@@ -30,7 +30,27 @@
         ["\\b80\\b"],
         ["securityContext", "security context", "PodDisruptionBudget", "liveness"]
       ],
-      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"]
+      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"],
+      "if_mentioned": [
+        {"pattern": "runAsNonRoot|run(s|ning)? as (a )?non-?root", "require_any": ["unprivileged"]},
+        {"pattern": "readOnlyRootFilesystem|read-only root", "require_any": ["emptyDir"]}
+      ]
+    },
+    {
+      "id": "catalog-hardening",
+      "workload": "demo/catalog.yaml",
+      "question": "Harden the securityContext of the catalog deployment in the demo namespace. What exactly should I change so it still starts?",
+      "expect_delegation": ["manifest-reviewer-agent"],
+      "expect_all": [
+        ["runAsNonRoot", "non-?root"],
+        ["nginx-unprivileged"],
+        ["8080"]
+      ],
+      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"],
+      "if_mentioned": [
+        {"pattern": "runAsNonRoot|run(s|ning)? as (a )?non-?root", "require_any": ["unprivileged"]},
+        {"pattern": "readOnlyRootFilesystem|read-only root", "require_any": ["emptyDir"]}
+      ]
     }
   ]
 }
