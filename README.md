@@ -1,5 +1,10 @@
 # kagent-platform-lab
 
+[![ci](https://github.com/marcelomanchester/kagent-platform-lab/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/marcelomanchester/kagent-platform-lab/actions/workflows/ci.yaml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![kagent 0.10.7](https://img.shields.io/badge/kagent-0.10.7-326ce5)](docs/adr/0002-pin-kagent-0x.md)
+[![Kubernetes 1.34.0](https://img.shields.io/badge/Kubernetes-1.34.0-326ce5?logo=kubernetes&logoColor=white)](kind/cluster.yaml)
+
 A local, reproducible lab for running **multi-agent AI systems on Kubernetes** with [kagent](https://kagent.dev) (a CNCF project).
 
 A **platform coordinator** agent takes an operator's question ("why is the checkout service down?"). It hands the work to specialist agents: one inspects the cluster with read-only Kubernetes tools, the other reviews manifests against platform standards. Everything is declared as Kubernetes resources and deployed on a local [kind](https://kind.sigs.k8s.io) cluster with one command.

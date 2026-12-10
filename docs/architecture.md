@@ -46,6 +46,7 @@ All agents use the `default-model-config` ModelConfig that the kagent chart crea
 | Layer | Where | What it proves |
 |---|---|---|
 | yamllint + kubeconform | `make lint`, CI | Valid YAML; core Kubernetes resources match their schemas |
+| Badge check | `make lint`, CI | README kagent and Kubernetes badges match `KAGENT_VERSION` and the kind node image |
 | Server-side dry run | `make validate`, CI on kind | kagent resources match the **pinned** CRDs exactly |
 | Secret scan | CI (gitleaks) | No credentials in history |
 | Live run | `make up` + `make ask` | Delegation and tool calls work end to end |

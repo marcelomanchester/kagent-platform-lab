@@ -10,9 +10,9 @@ A local lab that runs a multi-agent system on Kubernetes with kagent. Everything
 
 1. **Never commit secrets.** LLM API keys come from the shell environment (`ANTHROPIC_API_KEY`) and reach the cluster through `make`. Never write a key into YAML, Helm values, docs or commit messages. If you find one, stop and tell the human.
 2. **Agents get read-only tools by default.** Do not give an agent a mutating tool (`k8s_apply_manifest`, `k8s_delete_resource`, `k8s_patch_resource`, and similar) unless an ADR says so and the tool sets `requireApproval`. See [ADR-0003](docs/adr/0003-read-only-tools-by-default.md).
-3. **Keep kagent pinned.** The version lives in one place: `KAGENT_VERSION` in the [`Makefile`](Makefile). Resources use `kagent.dev/v1alpha2`. Do not upgrade to 1.x (`api.kagent.dev/v1alpha3`) without a new ADR. See [ADR-0002](docs/adr/0002-pin-kagent-0x.md).
+3. **Keep kagent pinned.** The version lives in one place: `KAGENT_VERSION` in the [`Makefile`](Makefile). When you bump it, update the kagent badge in `README.md`; `make lint` fails until you do. Resources use `kagent.dev/v1alpha2`. Do not upgrade to 1.x (`api.kagent.dev/v1alpha3`) without a new ADR. See [ADR-0002](docs/adr/0002-pin-kagent-0x.md).
 4. **Only this repo's agents run in the cluster.** The chart's built-in agents are disabled in `platform/kagent/values.yaml`. When bumping `KAGENT_VERSION`, check `helm show values` for new built-in agents and disable them too. See [ADR-0004](docs/adr/0004-disable-built-in-agents.md).
-5. **Validate before you finish.** Run `make lint` (yamllint + kubeconform). If you changed anything under `agents/`, `demo/` or `platform/`, also run `make validate`, a server-side dry run against the real kagent CRDs on kind.
+5. **Validate before you finish.** Run `make lint` (yamllint, kubeconform and a check that the README version badges match the pins). If you changed anything under `agents/`, `demo/` or `platform/`, also run `make validate`, a server-side dry run against the real kagent CRDs on kind.
 6. **Keep the eval green.** Any change to an agent, prompt, model or demo scenario must pass `make eval` (needs a running lab with a key). Paste the scorecard into the PR. New scenarios follow [`eval/README.md`](eval/README.md).
 7. **Small, conventional commits.** Use `feat:`, `fix:`, `docs:`, `ci:`, `chore:` and `refactor:`, one logical change per commit.
 
@@ -23,7 +23,7 @@ A local lab that runs a multi-agent system on Kubernetes with kagent. Everything
 | `agents/` | kagent `Agent` resources plus `kustomization.yaml` | One agent per file, named after `metadata.name` |
 | `demo/` | Intentionally broken workloads in namespace `demo` | Keep each one broken in exactly **one** documented way |
 | `platform/kagent/` | Helm values for the kagent chart | No secrets here |
-| `kind/` | kind cluster config | Kubernetes version pinned through the node image |
+| `kind/` | kind cluster config | Kubernetes version pinned through the node image, by digest. Keep the README badge and the kind version in CI in step |
 | `docs/adr/` | Architecture Decision Records | Next number = highest + 1; never rewrite an accepted ADR, supersede it |
 | `.github/workflows/` | CI | CI must stay green; do not skip jobs |
 
@@ -42,7 +42,7 @@ Use the `add-agent` skill in [`.claude/skills/add-agent/SKILL.md`](.claude/skill
 
 ```bash
 make help       # list targets
-make lint       # yamllint + kubeconform (no cluster needed)
+make lint       # yamllint + kubeconform + badge check (no cluster needed)
 make validate   # kind + kagent CRDs + server-side dry run of agents and demo
 make up         # full lab (needs ANTHROPIC_API_KEY)
 make ask Q="…"  # invoke the coordinator
