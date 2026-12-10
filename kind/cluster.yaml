@@ -1,8 +1,13 @@
 ---
 # Local lab cluster. One control plane and one worker keep it light enough for a laptop.
+# The node image pins the Kubernetes version (kind v0.30.0's default, by digest).
+# Changing it? Update the Kubernetes badge in README.md and the kind version in
+# .github/workflows; `make lint` checks the badge.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: kagent-lab
 nodes:
   - role: control-plane
+    image: kindest/node:v1.34.0@sha256:7416a61b42b1662ca6ca89f02028ac133a309a2a30ba309614e8ec94d976dc5a
   - role: worker
+    image: kindest/node:v1.34.0@sha256:7416a61b42b1662ca6ca89f02028ac133a309a2a30ba309614e8ec94d976dc5a
