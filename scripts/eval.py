@@ -8,6 +8,9 @@ over A2A. A run passes when:
   - every `expect_all` group matches the answer (each group is a list of
     case-insensitive regexes; one match per group is enough),
   - no `forbid` regex matches,
+  - every `if_mentioned` rule holds: when the answer matches `pattern`, it
+    also matches one of `require_any` (advice must come with what makes it
+    work, for example runAsNonRoot on nginx needs an unprivileged image),
   - no specialist session is shared with another run (a shared session leaks
     context from one investigation into the next).
 
@@ -126,6 +129,10 @@ def grade(scenario: dict, state: str, delegated: list[str], text: str) -> list[s
     for pattern in scenario.get("forbid", []):
         if re.search(pattern, text, re.IGNORECASE):
             failures.append(f"forbidden /{pattern}/")
+    for rule in scenario.get("if_mentioned", []):
+        if re.search(rule["pattern"], text, re.IGNORECASE) and not any(
+                re.search(p, text, re.IGNORECASE) for p in rule["require_any"]):
+            failures.append(f"mentions /{rule['pattern']}/ without one of {rule['require_any']}")
     return failures
 
 

@@ -44,6 +44,31 @@ class GradeTest(unittest.TestCase):
         failures = ev.grade(BY_ID["checkout-image-pull"], "completed", ["k8s-triage-agent"], answer)
         self.assertTrue(any("forbidden" in f for f in failures))
 
+    def test_nonroot_advice_with_unprivileged_image_passes(self):
+        answer = ("Set runAsNonRoot: true and switch the image to nginxinc/nginx-unprivileged:1.27, "
+                  "which listens on 8080, so move containerPort and the probes to 8080.")
+        self.assertEqual(ev.grade(BY_ID["catalog-hardening"], "completed", ["manifest-reviewer-agent"], answer), [])
+
+    def test_nonroot_advice_on_stock_nginx_fails(self):
+        # The bug from #5: runAsNonRoot on stock nginx stops it from starting.
+        answer = "Readiness probe uses 8080 but nginx listens on 80. Add a securityContext with runAsNonRoot: true."
+        failures = ev.grade(BY_ID["catalog-readiness-probe"], "completed",
+                            ["k8s-triage-agent", "manifest-reviewer-agent"], answer)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("runAsNonRoot", failures[0])
+
+    def test_read_only_root_without_emptydir_fails(self):
+        answer = ("Use nginxinc/nginx-unprivileged on port 8080 with runAsNonRoot, "
+                  "and set readOnlyRootFilesystem: true.")
+        failures = ev.grade(BY_ID["catalog-hardening"], "completed", ["manifest-reviewer-agent"], answer)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("emptyDir", failures[0])
+
+    def test_answer_without_hardening_advice_skips_conditional_rules(self):
+        answer = "Readiness probe uses port 8080 but nginx listens on 80. Add a PodDisruptionBudget."
+        self.assertEqual(ev.grade(BY_ID["catalog-readiness-probe"], "completed",
+                                  ["k8s-triage-agent", "manifest-reviewer-agent"], answer), [])
+
     def test_waiting_for_input_fails(self):
         failures = ev.grade(BY_ID["checkout-image-pull"], "input-required", ["k8s-triage-agent"], "")
         self.assertIn("state=input-required", failures)
