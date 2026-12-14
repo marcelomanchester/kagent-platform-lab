@@ -21,6 +21,8 @@ make down
 | `kagent invoke` fails with `invalid params` | `kagent version` | The CLI and server versions differ. Use `make ask`, which talks A2A directly |
 | `no matches for kind "Agent"` | `kubectl get crd agents.kagent.dev` | Run `make crds` |
 | Dry run fails with `unknown field` | The field name against the 0.x API reference | Fix the YAML. Do not switch to 1.x syntax (ADR-0002) |
+| An agent reports `get <resource> … failed: exit status 1` (the tool server hides the `Forbidden` message) | `kubectl auth can-i list <resource> -A --as system:serviceaccount:kagent:kagent-tools` | If agents should read that kind, add it to `kagent-tools.rbac.additionalRules` in `platform/kagent/values.yaml` (read verbs only), then run `make kagent` and `make rbac-check` |
+| `make rbac-check` fails on a lab created before ADR-0008 | `kubectl get clusterrolebinding \| grep kagent-tools` | Re-run `make kagent`: Helm replaces the cluster-admin role with the read-only one |
 | UI not reachable | `kubectl get svc -n kagent kagent-ui` | Re-run `make ui`; make sure port 8080 is free |
 
 ## Rotate the API key

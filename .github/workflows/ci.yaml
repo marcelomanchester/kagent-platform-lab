@@ -35,7 +35,7 @@ jobs:
       - name: Lint
         run: make lint
 
-      - name: Eval grader unit tests
+      - name: Script unit tests
         run: python3 -m unittest discover -s scripts -v
 
   validate:
@@ -54,6 +54,16 @@ jobs:
 
       - name: Install kagent CRDs and dry-run manifests
         run: make validate
+
+      # Same steps as `make up`, so the check sees every role and binding the lab creates.
+      # RBAC needs no running pods, so skip the wait. No model is called: the key is a dummy.
+      - name: Install kagent and check the tool server is read-only
+        env:
+          ANTHROPIC_API_KEY: not-a-real-key
+        run: |
+          make kagent HELM_WAIT=
+          make agents demo
+          make rbac-check
 
   secrets-scan:
     name: secret scan (gitleaks)

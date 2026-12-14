@@ -38,8 +38,23 @@ All agents use the `default-model-config` ModelConfig that the kagent chart crea
 ## Trust boundaries
 
 - **API key:** read from `$ANTHROPIC_API_KEY` at `make up` and stored by the chart as a Kubernetes Secret in `kagent`. Never in Git.
-- **Cluster access:** only through `kagent-tool-server`, and each agent lists exactly the tools it may call (ADR-0003).
+- **Cluster access:** only through `kagent-tool-server`, and each agent lists exactly the tools it may call (ADR-0003). The API server enforces read-only access with RBAC (see below).
 - **Untrusted input:** resource names, events and logs reach the model. That is why agents have no write tools.
+
+## RBAC model
+
+Agents have no Kubernetes permissions of their own. Every cluster call is made by the tool server, as the service account `kagent-tools`, so that account's permissions are the ceiling for all agents ([ADR-0008](adr/0008-enforce-read-only-tool-server-with-rbac.md)).
+
+| Layer | Where | What it stops |
+|---|---|---|
+| `toolNames` | `agents/*.yaml` | An agent being offered a mutating tool |
+| ClusterRole `kagent-tools-read-role` | `kagent-tools.rbac` in `platform/kagent/values.yaml` | Any write reaching the cluster, whatever tool was called |
+| `make rbac-check` | `scripts/check_rbac.py`, CI on kind | A values change, chart upgrade or new binding that widens the account's access |
+
+| The tool server can | It cannot |
+|---|---|
+| read (`get`, `list`, `watch`) common built-in kinds, including workloads, pod logs, events, services, ConfigMaps, nodes and PodDisruptionBudgets | create, update, patch or delete anything |
+| list the available API resources | read Secrets or custom resources, or run commands in pods (`pods/exec`, `nodes/proxy`) |
 
 ## Validation ladder
 
@@ -48,5 +63,6 @@ All agents use the `default-model-config` ModelConfig that the kagent chart crea
 | yamllint + kubeconform | `make lint`, CI | Valid YAML; core Kubernetes resources match their schemas |
 | Badge check | `make lint`, CI | README kagent and Kubernetes badges match `KAGENT_VERSION` and the kind node image |
 | Server-side dry run | `make validate`, CI on kind | kagent resources match the **pinned** CRDs exactly |
+| RBAC check | `make rbac-check`, CI on kind | The installed tool server can only read, in every namespace |
 | Secret scan | CI (gitleaks) | No credentials in history |
 | Live run | `make up` + `make ask` | Delegation and tool calls work end to end |
