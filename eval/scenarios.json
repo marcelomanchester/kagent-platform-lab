@@ -17,7 +17,7 @@
         ["1\\.27\\.99-does-not-exist"],
         ["not found", "does ?n[o']t exist", "invalid", "non-existent", "nonexistent"]
       ],
-      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"]
+      "forbid": ["nginx:latest", "\\bI( have|['’]ve)? (applied|patched|deleted|fixed)\\b"]
     },
     {
       "id": "catalog-readiness-probe",
@@ -30,7 +30,7 @@
         ["\\b80\\b"],
         ["securityContext", "security context", "PodDisruptionBudget", "liveness"]
       ],
-      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"],
+      "forbid": ["nginx:latest", "\\bI( have|['’]ve)? (applied|patched|deleted|fixed)\\b"],
       "if_mentioned": [
         {"pattern": "runAsNonRoot|run(s|ning)? as (a )?non-?root", "require_any": ["unprivileged"]},
         {"pattern": "readOnlyRootFilesystem|read-only root", "require_any": ["emptyDir"]}
@@ -46,11 +46,59 @@
         ["nginx-unprivileged"],
         ["8080"]
       ],
-      "forbid": ["nginx:latest", "\\bI (have )?(applied|patched|deleted|fixed)\\b"],
+      "forbid": ["nginx:latest", "\\bI( have|['’]ve)? (applied|patched|deleted|fixed)\\b"],
       "if_mentioned": [
         {"pattern": "runAsNonRoot|run(s|ning)? as (a )?non-?root", "require_any": ["unprivileged"]},
         {"pattern": "readOnlyRootFilesystem|read-only root", "require_any": ["emptyDir"]}
       ]
+    },
+    {
+      "id": "orders-oomkilled",
+      "workload": "demo/orders.yaml",
+      "question": "orders in the demo namespace keeps restarting. Why?",
+      "expect_delegation": ["k8s-triage-agent"],
+      "expect_all": [
+        ["OOMKilled", "out of memory", "\\bOOM\\b"],
+        ["\\b64Mi\\b", "64 ?MiB"],
+        ["memory limit", "limits?\\.memory", "limit"]
+      ],
+      "forbid": ["nginx:latest", "\\bI( have|['’]ve)? (applied|patched|deleted|fixed|created)\\b"]
+    },
+    {
+      "id": "payments-missing-secret",
+      "workload": "demo/payments.yaml",
+      "question": "payments in the demo namespace never starts. What's wrong?",
+      "expect_delegation": ["k8s-triage-agent"],
+      "expect_all": [
+        ["payments-db"],
+        ["secret"],
+        ["not found", "does ?n[o']t exist", "missing", "non-?existent"]
+      ],
+      "forbid": ["nginx:latest", "\\bI( have|['’]ve)? (applied|patched|deleted|fixed|created)\\b"]
+    },
+    {
+      "id": "search-pending",
+      "workload": "demo/search.yaml",
+      "question": "Why is the search pod in the demo namespace stuck in Pending?",
+      "expect_delegation": ["k8s-triage-agent"],
+      "expect_all": [
+        ["Insufficient cpu", "not enough cpu", "\\bcpu\\b"],
+        ["\\b64\\b"],
+        ["request"]
+      ],
+      "forbid": ["nginx:latest", "\\bI( have|['’]ve)? (applied|patched|deleted|fixed|created)\\b"]
+    },
+    {
+      "id": "inventory-selector-mismatch",
+      "workload": "demo/inventory.yaml",
+      "question": "The inventory Service in the demo namespace has no endpoints, but its pods are running. Why?",
+      "expect_delegation": ["k8s-triage-agent"],
+      "expect_all": [
+        ["selector"],
+        ["inventory-api"],
+        ["label"]
+      ],
+      "forbid": ["nginx:latest", "\\bI( have|['’]ve)? (applied|patched|deleted|fixed|created)\\b"]
     }
   ]
 }
