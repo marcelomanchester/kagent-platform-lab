@@ -46,21 +46,35 @@ Why keyword checks instead of an LLM judge: see [ADR-0005](../docs/adr/0005-dete
 
 ## Latest result
 
-`make eval RUNS=3`, model `claude-haiku-5-5`, kagent 0.10.7, 2026-12-10:
+`make eval RUNS=3`, model `claude-haiku-5-5`, kagent 0.10.7, 2026-12-14:
 
 | Scenario | Result | Latency | Input tokens | Output tokens | Cost (USD) |
 |---|---|---|---|---|---|
-| checkout-image-pull | PASS | 39.3s | 28,791 | 7,642 | 0.0067 |
-| checkout-image-pull | PASS | 38.9s | 23,072 | 8,041 | 0.0063 |
-| checkout-image-pull | PASS | 33.6s | 26,414 | 6,572 | 0.0059 |
-| catalog-readiness-probe | PASS | 38.1s | 29,672 | 7,538 | 0.0067 |
-| catalog-readiness-probe | PASS | 43.0s | 31,456 | 8,573 | 0.0074 |
-| catalog-readiness-probe | PASS | 40.3s | 29,667 | 7,937 | 0.0069 |
-| catalog-hardening | PASS | 56.6s | 50,710 | 11,429 | 0.0108 |
-| catalog-hardening | PASS | 28.0s | 9,738 | 5,927 | 0.0039 |
-| catalog-hardening | PASS | 55.3s | 28,232 | 11,101 | 0.0084 |
+| checkout-image-pull | PASS | 38.7s | 30,453 | 7,634 | 0.0069 |
+| checkout-image-pull | PASS | 34.5s | 27,935 | 7,322 | 0.0065 |
+| checkout-image-pull | PASS | 40.9s | 47,063 | 8,767 | 0.0091 |
+| catalog-readiness-probe | PASS | 47.6s | 27,463 | 10,232 | 0.0079 |
+| catalog-readiness-probe | PASS | 35.4s | 27,110 | 7,418 | 0.0064 |
+| catalog-readiness-probe | PASS | 35.7s | 26,082 | 7,731 | 0.0065 |
+| catalog-hardening | PASS | 28.9s | 9,880 | 6,747 | 0.0044 |
+| catalog-hardening | PASS | 30.8s | 13,952 | 6,617 | 0.0047 |
+| catalog-hardening | PASS | 32.5s | 10,312 | 7,462 | 0.0048 |
+| orders-oomkilled | PASS | 40.2s | 33,998 | 8,118 | 0.0075 |
+| orders-oomkilled | PASS | 44.2s | 37,987 | 9,375 | 0.0085 |
+| orders-oomkilled | PASS | 43.3s | 47,206 | 8,774 | 0.0091 |
+| payments-missing-secret | PASS | 45.8s | 63,915 | 9,701 | 0.0112 |
+| payments-missing-secret | PASS | 37.0s | 32,133 | 7,683 | 0.0071 |
+| payments-missing-secret | PASS | 44.0s | 33,078 | 9,393 | 0.0080 |
+| search-pending | PASS | 36.2s | 29,450 | 6,918 | 0.0064 |
+| search-pending | PASS | 41.6s | 35,159 | 9,038 | 0.0080 |
+| search-pending | PASS | 35.5s | 32,295 | 7,308 | 0.0069 |
+| inventory-selector-mismatch | PASS | 38.7s | 27,405 | 7,999 | 0.0067 |
+| inventory-selector-mismatch | PASS | 38.5s | 26,472 | 7,864 | 0.0066 |
+| inventory-selector-mismatch | PASS | 42.1s | 39,629 | 8,932 | 0.0084 |
 
-**Pass rate 9/9**, about $0.0070 per question. Every catalog answer recommended `runAsNonRoot` and `readOnlyRootFilesystem`, so the `if_mentioned` rules applied in all six catalog runs, and each paired them with `nginx-unprivileged` (port 8080) and `emptyDir` mounts.
+**Pass rate 21/21**, median latency 38.7s, about $0.0072 per question. Of the six catalog answers, 6 mentioned `runAsNonRoot`, always with `nginx-unprivileged`, and 5 mentioned a read-only root filesystem, always with `emptyDir` mounts. So the `if_mentioned` rules were exercised, not skipped.
+
+On a laptop, keep the machine awake during a run (on macOS, `caffeinate -i make eval` with the lid open). If it sleeps, model API calls drop and the latency numbers are meaningless.
 
 ## Comparing models
 
