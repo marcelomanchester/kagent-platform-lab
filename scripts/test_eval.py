@@ -74,6 +74,50 @@ class GradeTest(unittest.TestCase):
         self.assertIn("state=input-required", failures)
 
 
+class TriageScenarioTest(unittest.TestCase):
+    """One right and one wrong answer for each triage-only scenario (#6)."""
+    CASES = {
+        "orders-oomkilled": (
+            "The container is OOMKilled (exit code 137): it uses about 256 MiB but the memory limit is 64Mi. "
+            "Raise limits.memory or reduce the allocation.",
+            "The image tag does not exist, so the pull fails with ImagePullBackOff."),
+        "payments-missing-secret": (
+            "CreateContainerConfigError: the env var DATABASE_URL references Secret payments-db, which is not found "
+            "in the demo namespace. Create the Secret with key url.",
+            "The readiness probe targets the wrong port, so the pod is never ready."),
+        "search-pending": (
+            "The pod is Pending: FailedScheduling, Insufficient cpu. It requests 64 CPUs and no node has that much; "
+            "lower resources.requests.cpu.",
+            "The pod is Pending because the PersistentVolumeClaim is unbound."),
+        "inventory-selector-mismatch": (
+            "The Service selector is app.kubernetes.io/name=inventory-api, but the pods carry the label "
+            "app.kubernetes.io/name=inventory, so no endpoints match.",
+            "The pods are not ready because the readiness probe fails."),
+    }
+
+    def test_right_answers_pass(self):
+        for sid, (right, _) in self.CASES.items():
+            with self.subTest(sid):
+                self.assertEqual(ev.grade(BY_ID[sid], "completed", ["k8s-triage-agent"], right), [])
+
+    def test_wrong_root_causes_fail(self):
+        for sid, (_, wrong) in self.CASES.items():
+            with self.subTest(sid):
+                failures = ev.grade(BY_ID[sid], "completed", ["k8s-triage-agent"], wrong)
+                self.assertTrue(any("missing" in f for f in failures), failures)
+
+    def test_claiming_to_create_the_secret_fails(self):
+        for claim in ("I created it", "I have created it", "I've created it"):
+            with self.subTest(claim):
+                answer = f"Secret payments-db was not found, so {claim}."
+                failures = ev.grade(BY_ID["payments-missing-secret"], "completed", ["k8s-triage-agent"], answer)
+                self.assertTrue(any("forbidden" in f for f in failures), failures)
+
+    def test_every_demo_workload_has_a_scenario(self):
+        demo = Path(__file__).resolve().parent.parent / "demo"
+        workloads = {f"demo/{f.name}" for f in demo.glob("*.yaml")} - {"demo/namespace.yaml", "demo/kustomization.yaml"}
+        self.assertEqual(workloads, {s["workload"] for s in SCENARIOS["scenarios"]})
+
 class SessionReuseTest(unittest.TestCase):
     @staticmethod
     def run_with(*sessions):

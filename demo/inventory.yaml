@@ -1,0 +1,48 @@
+---
+# The Deployment is healthy. Broken on purpose: the Service selects
+# app.kubernetes.io/name=inventory-api, but the pods are labelled
+# app.kubernetes.io/name=inventory, so the Service has no endpoints.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  namespace: demo
+  labels:
+    app.kubernetes.io/name: inventory
+    app.kubernetes.io/part-of: kagent-platform-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: inventory
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: inventory
+    spec:
+      containers:
+        - name: inventory
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+  namespace: demo
+  labels:
+    app.kubernetes.io/name: inventory
+    app.kubernetes.io/part-of: kagent-platform-lab
+spec:
+  selector:
+    app.kubernetes.io/name: inventory-api
+  ports:
+    - port: 80
+      targetPort: 80

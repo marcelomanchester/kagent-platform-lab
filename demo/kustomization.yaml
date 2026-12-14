@@ -5,3 +5,7 @@ resources:
   - namespace.yaml
   - checkout.yaml
   - catalog.yaml
+  - orders.yaml
+  - payments.yaml
+  - search.yaml
+  - inventory.yaml

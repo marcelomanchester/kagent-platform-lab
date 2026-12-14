@@ -58,8 +58,8 @@ ask: ## Ask the coordinator a question: make ask Q="..."
 demo-fresh: demo ## Restart the demo workloads so their failure events are recent
 	@kubectl rollout restart deployment -n demo >/dev/null
 	@for i in $$(seq 1 30); do \
-	  kubectl get events -n demo --field-selector reason=Failed -o jsonpath='{.items[*].message}' \
-	    | grep -q 'not found' && exit 0; sleep 2; \
+	  kubectl get events -n demo --field-selector reason=Failed -o jsonpath='{range .items[*]}{.message}{"\n"}{end}' \
+	    | grep -q 'pull image.*not found' && exit 0; sleep 2; \
 	done; echo "warning: no fresh image pull error in namespace demo after 60s" >&2
 
 .PHONY: eval

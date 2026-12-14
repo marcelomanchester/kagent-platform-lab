@@ -90,7 +90,7 @@ Agent quality is measured, not assumed. `make eval` runs every demo scenario and
 | `claude-haiku-5-5` (default) | 6/6 | 37.4s | **$0.0065** |
 | `claude-haiku-4-5` (chart default) | 6/6 | 24.4s | $0.0291 |
 
-Three runs per scenario on each model, same cluster and agents. Haiku 5.5 keeps the pass rate at about a fifth of the cost, but it's slower and writes longer answers ([ADR-0006](docs/adr/0006-default-model-haiku-5-5.md)). On its first day the eval caught specialists sharing one session across investigations; isolating sessions cut cost per question by about 80% ([details](eval/README.md#what-the-eval-caught-on-day-one)). How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
+Three runs per scenario on each model, same cluster and agents, on the first two scenarios. The eval now has seven; the latest run on the default model passed **21/21** ([scorecard](eval/README.md#latest-result)). Haiku 5.5 keeps the pass rate at about a fifth of the cost, but it's slower and writes longer answers ([ADR-0006](docs/adr/0006-default-model-haiku-5-5.md)). On its first day the eval caught specialists sharing one session across investigations; isolating sessions cut cost per question by about 80% ([details](eval/README.md#what-the-eval-caught-on-day-one)). How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
 
 ## Repository layout
 
