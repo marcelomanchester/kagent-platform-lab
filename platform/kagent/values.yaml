@@ -36,5 +36,23 @@ cilium-debug-agent:
 # grafana-mcp only served the built-in observability-agent.
 kagent-tools:
   enabled: true
+  # The chart binds the tool server to cluster-admin by default. readOnly swaps that for
+  # get/list/watch on common workload kinds, so the API server enforces ADR-0003 even if
+  # an agent is steered into calling a mutating tool. `make rbac-check` proves it.
+  rbac:
+    readOnly: true
+    allowSecrets: false
+    # Kinds the agents need that the chart's read-only role leaves out. Read verbs only.
+    # Never add pods/exec or nodes/proxy: even `get` on those can run commands.
+    additionalRules:
+      - apiGroups: [""]
+        resources: ["nodes", "resourcequotas", "limitranges"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["discovery.k8s.io"]
+        resources: ["endpointslices"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["policy"]
+        resources: ["poddisruptionbudgets"]
+        verbs: ["get", "list", "watch"]
 grafana-mcp:
   enabled: false

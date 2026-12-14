@@ -7,10 +7,11 @@ KAGENT_VERSION ?= 0.10.7
 KAGENT_NS      ?= kagent
 CHART_REPO     := oci://ghcr.io/kagent-dev/kagent/helm
 COORDINATOR    ?= platform-coordinator
+HELM_WAIT      ?= --wait --timeout 10m
 
 .PHONY: help
 help: ## List targets
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: cluster
 cluster: ## Create the kind cluster (idempotent)
@@ -29,7 +30,7 @@ kagent: crds ## Install kagent (needs ANTHROPIC_API_KEY in the environment)
 	  --version $(KAGENT_VERSION) --namespace $(KAGENT_NS) \
 	  -f platform/kagent/values.yaml \
 	  --set providers.anthropic.apiKey="$${ANTHROPIC_API_KEY}" \
-	  --wait --timeout 10m
+	  $(HELM_WAIT)
 
 .PHONY: agents
 agents: ## Apply the lab agents
@@ -84,6 +85,10 @@ validate: crds ## Server-side dry run of agents and demo against the real kagent
 	kubectl apply --dry-run=server -k agents/
 	kubectl apply -f demo/namespace.yaml  # dry runs cannot target a namespace that does not exist yet
 	kubectl apply --dry-run=server -k demo/
+
+.PHONY: rbac-check
+rbac-check: ## Fail if the installed tool server can do more than read (needs kagent installed)
+	python3 scripts/check_rbac.py system:serviceaccount:$(KAGENT_NS):kagent-tools
 
 .PHONY: down
 down: ## Delete the kind cluster
