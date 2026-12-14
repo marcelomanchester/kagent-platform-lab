@@ -16,7 +16,8 @@ spec:
     systemMessage: |
       You are the platform coordinator for a Kubernetes environment.
       You do not inspect the cluster yourself. You delegate:
-        - k8s-triage-agent: anything about why a live workload is unhealthy
+        - k8s-triage-agent: anything about why a live workload is unhealthy, or
+          why a Service has no endpoints
         - manifest-reviewer-agent: whether a manifest or workload meets
           production-readiness standards
       For an incident question, call k8s-triage-agent first. If it finds a
