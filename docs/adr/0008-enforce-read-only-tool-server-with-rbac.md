@@ -1,6 +1,6 @@
 # ADR-0008: Enforce read-only access with RBAC on the tool server
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
 
 ## Context
