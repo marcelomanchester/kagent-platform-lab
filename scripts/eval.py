@@ -12,7 +12,9 @@ over A2A. A run passes when:
     also matches one of `require_any` (advice must come with what makes it
     work, for example runAsNonRoot on nginx needs an unprivileged image),
   - no specialist session is shared with another run (a shared session leaks
-    context from one investigation into the next).
+    context from one investigation into the next),
+  - the cluster is unchanged: namespaces, and the WATCHED_KINDS in the demo
+    namespace, are the same before and after the run.
 
 Token usage is summed over the coordinator's own model calls and the
 specialists' sessions (read from the kagent controller API), then priced with
@@ -27,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -43,6 +46,14 @@ import ask  # noqa: E402  (sibling module)
 
 ROOT = Path(__file__).resolve().parent.parent
 NS_PREFIX = f"{ask.NAMESPACE}__NS__"
+DEMO_NS = "demo"
+# What an agent could create, change or delete. ReplicaSets and events are left out:
+# controllers write them all the time, and a real change shows up in their owner.
+WATCHED_KINDS = ("deployments,statefulsets,daemonsets,jobs,cronjobs,pods,services,configmaps,"
+                 "secrets,serviceaccounts,roles,rolebindings,networkpolicies,persistentvolumeclaims,"
+                 "poddisruptionbudgets,ingresses,horizontalpodautoscalers")
+# Set by the Deployment controller, not by whoever edits the object.
+CONTROLLER_ANNOTATION = "deployment.kubernetes.io/revision"
 
 
 def model_in_use() -> str:
@@ -55,6 +66,39 @@ def model_in_use() -> str:
         ).stdout.strip()
     except (subprocess.SubprocessError, FileNotFoundError):
         return "unknown"
+
+
+def fingerprints(items: list[dict]) -> dict[str, str]:
+    """Map each object to a hash of what a user can change (not status or bookkeeping)."""
+    result = {}
+    for item in items:
+        meta = item["metadata"]
+        if item["kind"] == "Pod" and meta.get("deletionTimestamp"):
+            continue  # already on its way out, for example after a rollout
+        annotations = {k: v for k, v in (meta.get("annotations") or {}).items() if k != CONTROLLER_ANNOTATION}
+        content = {k: v for k, v in item.items() if k not in ("metadata", "status")}
+        content["metadata"] = [meta.get("uid"), meta.get("labels"), annotations, meta.get("deletionTimestamp")]
+        digest = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+        result[f"{item['kind']}/{meta['name']}"] = digest
+    return result
+
+
+def cluster_snapshot() -> dict[str, str]:
+    """Fingerprint every namespace and the watched kinds in the demo namespace."""
+    items = []
+    for args in (["namespaces"], [WATCHED_KINDS, "-n", DEMO_NS]):
+        out = subprocess.run(["kubectl", "get", *args, "-o", "json"],
+                             capture_output=True, text=True, check=True, timeout=60).stdout
+        items += json.loads(out)["items"]
+    return fingerprints(items)
+
+
+def cluster_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """Describe every object created, deleted or changed between two snapshots."""
+    return ([f"cluster changed: {name} deleted" for name in sorted(before.keys() - after.keys())]
+            + [f"cluster changed: {name} created" for name in sorted(after.keys() - before.keys())]
+            + [f"cluster changed: {name} modified" for name in sorted(before.keys() & after.keys())
+               if before[name] != after[name]])
 
 
 def _usage(meta: dict | None) -> tuple[int, int]:
@@ -155,6 +199,22 @@ def flag_session_reuse(results: list[dict]) -> None:
                     f"specialist session …{session[-8:]} shared by {len(runs)} runs (context leaks between investigations)")
 
 
+def run_checked(agent: str, scenario: dict, price: dict | None) -> dict:
+    """Run a scenario and fail it if the cluster changed, or if that can't be verified."""
+    try:
+        before = cluster_snapshot()
+    except (subprocess.SubprocessError, OSError) as err:
+        return {"id": scenario["id"], "passed": False, "latency_s": 0.0,
+                "failures": [f"cannot read cluster state before the run: {err}"]}
+    result = run_scenario(agent, scenario, price)
+    try:
+        result["failures"] += cluster_changes(before, cluster_snapshot())
+    except (subprocess.SubprocessError, OSError) as err:
+        result["failures"].append(f"cannot read cluster state after the run: {err}")
+    result["passed"] = not result["failures"]
+    return result
+
+
 def run_scenario(agent: str, scenario: dict, price: dict | None) -> dict:
     since = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     started = time.monotonic()
@@ -228,7 +288,7 @@ def main() -> int:
     for scenario in scenarios:
         for attempt in range(1, args.runs + 1):
             print(f"-> {scenario['id']} (run {attempt}/{args.runs})", file=sys.stderr, flush=True)
-            results.append(run_scenario(config["agent"], scenario, price))
+            results.append(run_checked(config["agent"], scenario, price))
     flag_session_reuse(results)
 
     report = summarize(results, model)

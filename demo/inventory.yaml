@@ -12,6 +12,8 @@ metadata:
     app.kubernetes.io/part-of: kagent-platform-lab
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: inventory

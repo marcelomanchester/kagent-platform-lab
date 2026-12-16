@@ -13,6 +13,14 @@ HELM_WAIT      ?= --wait --timeout 10m
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
 
+.PHONY: lab-context
+# kubectl talks to whatever context is current. Stop before a target reaches another cluster.
+lab-context:
+	@ctx="$$(kubectl config current-context 2>/dev/null || true)"; \
+	  test "$$ctx" = 'kind-$(CLUSTER)' || { \
+	    echo "current kubectl context is '$$ctx', not 'kind-$(CLUSTER)'."; \
+	    echo "Run: kubectl config use-context kind-$(CLUSTER)"; exit 1; } >&2
+
 .PHONY: cluster
 cluster: ## Create the kind cluster (idempotent)
 	@kind get clusters | grep -qx '$(CLUSTER)' || kind create cluster --config kind/cluster.yaml
@@ -33,11 +41,11 @@ kagent: crds ## Install kagent (needs ANTHROPIC_API_KEY in the environment)
 	  $(HELM_WAIT)
 
 .PHONY: agents
-agents: ## Apply the lab agents
+agents: lab-context ## Apply the lab agents
 	kubectl apply -k agents/
 
 .PHONY: demo
-demo: ## Apply the broken demo workloads
+demo: lab-context ## Apply the broken demo workloads
 	kubectl apply -k demo/
 
 .PHONY: up
@@ -45,7 +53,7 @@ up: kagent agents demo ## Full lab: cluster + kagent + agents + demo
 	@echo "Lab is up. Try: make ask Q=\"Why is checkout in the demo namespace not ready?\""
 
 .PHONY: ask
-ask: ## Ask the coordinator a question: make ask Q="..."
+ask: lab-context ## Ask the coordinator a question: make ask Q="..."
 	@test -n "$(Q)" || { echo 'usage: make ask Q="your question"'; exit 1; }
 	@kubectl port-forward -n $(KAGENT_NS) svc/kagent-controller 8083:8083 >/dev/null 2>&1 & pf=$$!; \
 	  trap 'kill $$pf 2>/dev/null' EXIT; sleep 2; \
@@ -58,6 +66,12 @@ ask: ## Ask the coordinator a question: make ask Q="..."
 # eval starts from the same evidence, and wait for the image pull error to show up.
 demo-fresh: demo ## Restart the demo workloads so their failure events are recent
 	@kubectl rollout restart deployment -n demo >/dev/null
+	@# Wait until every Deployment has replaced its pods (ready or not), so the eval's
+	@# before/after comparison of the cluster doesn't catch the end of this restart.
+	@for i in $$(seq 1 60); do \
+	  kubectl get deployments -n demo -o jsonpath='{range .items[*]}{.metadata.generation}/{.spec.replicas}/{.spec.replicas} {.status.observedGeneration}/{.status.replicas}/{.status.updatedReplicas}{"\n"}{end}' \
+	    | awk '$$1 != $$2 {bad=1} END {exit bad}' && exit 0; sleep 2; \
+	done; echo "demo Deployments did not finish replacing their pods after 120s" >&2; exit 1
 	@for i in $$(seq 1 30); do \
 	  kubectl get events -n demo --field-selector reason=Failed -o jsonpath='{range .items[*]}{.message}{"\n"}{end}' \
 	    | grep -q 'pull image.*not found' && exit 0; sleep 2; \
@@ -70,7 +84,7 @@ eval: demo-fresh ## Score the agents on every demo scenario: make eval [RUNS=3] 
 	  python3 scripts/eval.py --runs $(or $(RUNS),1) $(if $(ONLY),--only $(ONLY))
 
 .PHONY: ui
-ui: ## Port-forward the kagent UI to http://localhost:8080
+ui: lab-context ## Port-forward the kagent UI to http://localhost:8080
 	kubectl port-forward -n $(KAGENT_NS) svc/kagent-ui 8080:8080
 
 .PHONY: lint
@@ -87,7 +101,7 @@ validate: crds ## Server-side dry run of agents and demo against the real kagent
 	kubectl apply --dry-run=server -k demo/
 
 .PHONY: rbac-check
-rbac-check: ## Fail if the installed tool server can do more than read (needs kagent installed)
+rbac-check: lab-context ## Fail if the installed tool server can do more than read (needs kagent installed)
 	python3 scripts/check_rbac.py system:serviceaccount:$(KAGENT_NS):kagent-tools
 
 .PHONY: down
