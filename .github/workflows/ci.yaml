@@ -65,6 +65,14 @@ jobs:
           make agents demo
           make rbac-check
 
+      # This one needs the pods: it sends real traffic to prove the policies are enforced.
+      # It opens a TCP connection to the model API but makes no API call.
+      - name: Check agents reach only what they need
+        run: |
+          kubectl wait deployment --all -n kagent --for=condition=Available --timeout=10m
+          kubectl wait agents --all -n kagent --for=condition=Ready --timeout=5m
+          make netpol-check
+
   secrets-scan:
     name: secret scan (gitleaks)
     runs-on: ubuntu-latest

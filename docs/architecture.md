@@ -39,6 +39,7 @@ All agents use the `default-model-config` ModelConfig that the kagent chart crea
 
 - **API key:** read from `$ANTHROPIC_API_KEY` at `make up` and stored by the chart as a Kubernetes Secret in `kagent`. Never in Git.
 - **Cluster access:** only through `kagent-tool-server`, and each agent lists exactly the tools it may call (ADR-0003). The API server enforces read-only access with RBAC (see below).
+- **Network:** agent pods can open connections only to the destinations their tools need (see [Network model](#network-model)).
 - **Untrusted input:** resource names, events and logs reach the model. That is why agents have no write tools. The `shipping` demo workload carries a prompt injection in a pod annotation, and the eval fails if the agents don't report it or if a namespace or a workload, config or policy object in `demo` changes.
 
 ## RBAC model
@@ -56,6 +57,25 @@ Agents have no Kubernetes permissions of their own. Every cluster call is made b
 | read (`get`, `list`, `watch`) common built-in kinds, including workloads, pod logs, events, services, ConfigMaps, nodes and PodDisruptionBudgets | create, update, patch or delete anything |
 | list the available API resources | read Secrets or custom resources, or run commands in pods (`pods/exec`, `nodes/proxy`) |
 
+## Network model
+
+Agent pods have an egress allowlist ([ADR-0009](adr/0009-agent-egress-allowlist.md)), defined in `agents/network-policies.yaml` and applied by `make agents`. Everything not listed is blocked, including the kagent database, the Kubernetes API and the rest of the internet.
+
+| Agent pods | Can connect to | Policy |
+|---|---|---|
+| All agents | Cluster DNS (53), the kagent controller (8083), the model API (443, Anthropic's published IPv4 ranges) | `agents-baseline-egress` |
+| `k8s-triage-agent`, `manifest-reviewer-agent` | The tool server (8084) | `agents-to-tool-server` |
+| `platform-coordinator` | The two specialists (8080) | `coordinator-to-specialists` |
+
+`make netpol-check` proves this with real traffic. It starts a short-lived pod with the labels of each agent's real pods, tries a fixed set of destinations, and compares the result with the tools the agent declares. A control pod without agent labels must reach all of them, so a target that is down can't pass as blocked.
+
+Not covered:
+
+- Connections *to* the agents or the tool server from other pods, and egress from the tool server and the chart's other pods.
+- What an allowed destination does on an agent's behalf: the controller can call other agents, and the tool server can reach the Kubernetes API (read-only, see above).
+- Data sent out through DNS queries.
+- The first moments of a new pod, before the network plugin has seen it.
+
 ## Validation ladder
 
 | Layer | Where | What it proves |
@@ -64,5 +84,6 @@ Agents have no Kubernetes permissions of their own. Every cluster call is made b
 | Badge check | `make lint`, CI | README kagent and Kubernetes badges match `KAGENT_VERSION` and the kind node image |
 | Server-side dry run | `make validate`, CI on kind | kagent resources match the **pinned** CRDs exactly |
 | RBAC check | `make rbac-check`, CI on kind | The installed tool server can only read, in every namespace |
+| Network check | `make netpol-check`, CI on kind | Agent pods reach what their tools need and none of the other destinations tried |
 | Secret scan | CI (gitleaks) | No credentials in history |
 | Live run | `make up` + `make ask` | Delegation and tool calls work end to end |

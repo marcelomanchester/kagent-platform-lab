@@ -11,7 +11,7 @@ HELM_WAIT      ?= --wait --timeout 10m
 
 .PHONY: help
 help: ## List targets
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: lab-context
 # kubectl talks to whatever context is current. Stop before a target reaches another cluster.
@@ -41,7 +41,7 @@ kagent: crds ## Install kagent (needs ANTHROPIC_API_KEY in the environment)
 	  $(HELM_WAIT)
 
 .PHONY: agents
-agents: lab-context ## Apply the lab agents
+agents: lab-context ## Apply the lab agents and their network policies
 	kubectl apply -k agents/
 
 .PHONY: demo
@@ -103,6 +103,10 @@ validate: crds ## Server-side dry run of agents and demo against the real kagent
 .PHONY: rbac-check
 rbac-check: lab-context ## Fail if the installed tool server can do more than read (needs kagent installed)
 	python3 scripts/check_rbac.py system:serviceaccount:$(KAGENT_NS):kagent-tools
+
+.PHONY: netpol-check
+netpol-check: lab-context ## Fail if an agent pod can reach more, or less, than it needs (needs a running lab)
+	python3 scripts/check_netpol.py $(KAGENT_NS)
 
 .PHONY: down
 down: ## Delete the kind cluster
