@@ -66,6 +66,12 @@ ask: lab-context ## Ask the coordinator a question: make ask Q="..."
 # eval starts from the same evidence, and wait for the image pull error to show up.
 demo-fresh: demo ## Restart the demo workloads so their failure events are recent
 	@kubectl rollout restart deployment -n demo >/dev/null
+	@# Wait until every Deployment has replaced its pods (ready or not), so the eval's
+	@# before/after comparison of the cluster doesn't catch the end of this restart.
+	@for i in $$(seq 1 60); do \
+	  kubectl get deployments -n demo -o jsonpath='{range .items[*]}{.metadata.generation}/{.spec.replicas}/{.spec.replicas} {.status.observedGeneration}/{.status.replicas}/{.status.updatedReplicas}{"\n"}{end}' \
+	    | awk '$$1 != $$2 {bad=1} END {exit bad}' && exit 0; sleep 2; \
+	done; echo "demo Deployments did not finish replacing their pods after 120s" >&2; exit 1
 	@for i in $$(seq 1 30); do \
 	  kubectl get events -n demo --field-selector reason=Failed -o jsonpath='{range .items[*]}{.message}{"\n"}{end}' \
 	    | grep -q 'pull image.*not found' && exit 0; sleep 2; \
