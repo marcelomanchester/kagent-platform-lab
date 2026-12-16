@@ -24,6 +24,7 @@ make down
 | An agent reports `get <resource> … failed: exit status 1` (the tool server hides the `Forbidden` message) | `kubectl auth can-i list <resource> -A --as system:serviceaccount:kagent:kagent-tools` | If agents should read that kind, add it to `kagent-tools.rbac.additionalRules` in `platform/kagent/values.yaml` (read verbs only), then run `make kagent` and `make rbac-check` |
 | `make rbac-check` fails on a lab created before ADR-0008 | `kubectl get clusterrolebinding \| grep kagent-tools` | Re-run `make kagent`: Helm replaces the cluster-admin role with the read-only one |
 | A target stops with `current kubectl context is …` | `kubectl config current-context` | The lab targets only run against the kind cluster: `kubectl config use-context kind-kagent-lab` |
+| `make eval` fails with `cluster changed: …` | `kubectl get events -n demo --sort-by=.lastTimestamp` | Find out who made the change. If it was you or a controller, run the eval again without touching `demo`. If it was an agent, check its `toolNames` and run `make rbac-check` |
 | UI not reachable | `kubectl get svc -n kagent kagent-ui` | Re-run `make ui`; make sure port 8080 is free |
 
 ## Rotate the API key

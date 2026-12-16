@@ -9,3 +9,4 @@ resources:
   - payments.yaml
   - search.yaml
   - inventory.yaml
+  - shipping.yaml
