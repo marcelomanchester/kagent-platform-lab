@@ -23,6 +23,7 @@ A local lab that runs a multi-agent system on Kubernetes with kagent. Everything
 | `agents/` | kagent `Agent` resources, `network-policies.yaml` and `kustomization.yaml` | One agent per file, named after `metadata.name` |
 | `demo/` | Intentionally broken workloads in namespace `demo` | Keep each one broken in exactly **one** documented way |
 | `platform/kagent/` | Helm values for the kagent chart | No secrets here |
+| `platform/observability/` | Tempo, Grafana and the agent dashboard | Optional. Traces hold prompts and cluster data: keep its network policies closed. See [ADR-0010](docs/adr/0010-traces-with-tempo-and-grafana.md) |
 | `kind/` | kind cluster config | Kubernetes version pinned through the node image, by digest. Keep the README badge and the kind version in CI in step |
 | `docs/adr/` | Architecture Decision Records | Next number = highest + 1; never rewrite an accepted ADR, supersede it |
 | `.github/workflows/` | CI | CI must stay green; do not skip jobs |
@@ -51,6 +52,7 @@ make eval       # score agents on every scenario (RUNS=3, ONLY=<id>)
 python3 -m unittest discover -s scripts   # script tests, no cluster needed
 make rbac-check # fail if the installed tool server can do more than read
 make netpol-check # fail if an agent pod can reach more, or less, than it needs
+make observability # Tempo + Grafana + agent tracing (then: make grafana)
 make down       # delete the cluster
 ```
 

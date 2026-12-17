@@ -73,6 +73,16 @@ jobs:
           kubectl wait agents --all -n kagent --for=condition=Ready --timeout=5m
           make netpol-check
 
+      # Same check with tracing on: the agents must reach Tempo, and still nothing else.
+      - name: Install the observability stack and check again
+        run: |
+          make observability
+          timeout 180 bash -c 'until kubectl get deployment platform-coordinator -n kagent \
+            -o jsonpath="{.spec.template.spec.containers[0].env[?(@.name==\"OTEL_TRACING_ENABLED\")].value}" \
+            | grep -qx true; do sleep 3; done'
+          kubectl wait agents --all -n kagent --for=condition=Ready --timeout=5m
+          make netpol-check
+
   secrets-scan:
     name: secret scan (gitleaks)
     runs-on: ubuntu-latest
