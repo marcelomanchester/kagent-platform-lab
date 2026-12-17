@@ -1,6 +1,7 @@
 import unittest
 
-from check_netpol import agent_labels, expected, parse, probe_pod, problems, targets
+from check_netpol import (deployment_of, expected, parse, probe_pod, problems, targets,
+                          tracing_on)
 
 
 def agent(name, *tools):
@@ -56,12 +57,18 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(parse("ui open\ndatabase blocked\nsome error text\n"),
                          {"ui": True, "database": False})
 
-    def test_labels_come_from_the_real_deployment(self):
-        deployment = {"metadata": {"name": "triage"},
-                      "spec": {"template": {"metadata": {"labels": {"renamed": "triage"}}}}}
-        self.assertEqual(agent_labels([deployment], "triage"), {"renamed": "triage"})
+    def test_agent_without_a_deployment_fails(self):
+        deployment = {"metadata": {"name": "triage"}}
+        self.assertIs(deployment_of([deployment], "triage"), deployment)
         with self.assertRaises(RuntimeError):
-            agent_labels([deployment], "missing")
+            deployment_of([deployment], "missing")
+
+    def test_tracing_is_read_from_the_pod_environment(self):
+        def deployment(value):
+            env = [{"name": "KEY", "valueFrom": {}}, {"name": "OTEL_TRACING_ENABLED", "value": value}]
+            return {"spec": {"template": {"spec": {"containers": [{"env": env}]}}}}
+        self.assertTrue(tracing_on(deployment("true")))
+        self.assertFalse(tracing_on(deployment("false")))
 
     def test_probe_has_the_given_labels_and_is_never_ready(self):
         where = targets("kagent", [agent("triage")])
