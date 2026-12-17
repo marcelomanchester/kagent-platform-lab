@@ -1,0 +1,42 @@
+---
+server:
+  http_listen_port: 3200
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+ingester:
+  max_block_duration: 5m
+compactor:
+  compaction:
+    block_retention: 48h
+# TraceQL metrics (the dashboard) are computed from recent spans kept by local-blocks.
+metrics_generator:
+  # Tempo leaves the generator off unless this path is set.
+  storage:
+    path: /var/tempo/generator/wal
+  processor:
+    local_blocks:
+      filter_server_spans: false
+      flush_to_storage: true
+  traces_storage:
+    path: /var/tempo/generator/traces
+# The default limit for a metrics query is 3h.
+query_frontend:
+  metrics:
+    max_duration: 24h
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+overrides:
+  defaults:
+    metrics_generator:
+      processors: ["local-blocks"]
+usage_report:
+  reporting_enabled: false

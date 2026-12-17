@@ -11,7 +11,7 @@ HELM_WAIT      ?= --wait --timeout 10m
 
 .PHONY: help
 help: ## List targets
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: lab-context
 # kubectl talks to whatever context is current. Stop before a target reaches another cluster.
@@ -83,6 +83,20 @@ eval: demo-fresh ## Score the agents on every demo scenario: make eval [RUNS=3] 
 	  trap 'kill $$pf 2>/dev/null' EXIT; sleep 2; \
 	  python3 scripts/eval.py --runs $(or $(RUNS),1) $(if $(ONLY),--only $(ONLY))
 
+.PHONY: observability
+# --reuse-values keeps the stored API key, so this needs no ANTHROPIC_API_KEY.
+observability: lab-context ## Install Tempo and Grafana, and turn on agent tracing (needs kagent installed)
+	kubectl apply -k platform/observability
+	kubectl rollout status deployment/tempo deployment/grafana -n observability --timeout=5m
+	@helm upgrade kagent $(CHART_REPO)/kagent \
+	  --version $(KAGENT_VERSION) --namespace $(KAGENT_NS) \
+	  --reuse-values -f platform/kagent/tracing-values.yaml $(HELM_WAIT)
+	@echo "Tracing is on. Ask a question, then run: make grafana"
+
+.PHONY: grafana
+grafana: lab-context ## Port-forward the agent dashboard to http://localhost:3000
+	kubectl port-forward -n observability svc/grafana 3000:3000
+
 .PHONY: ui
 ui: lab-context ## Port-forward the kagent UI to http://localhost:8080
 	kubectl port-forward -n $(KAGENT_NS) svc/kagent-ui 8080:8080
@@ -92,13 +106,17 @@ lint: ## yamllint + kubeconform + README badge check (no cluster needed)
 	yamllint -s .
 	kubeconform -strict -summary -ignore-missing-schemas \
 	  -skip Kustomization kind agents demo
+	kubeconform -strict -summary -skip Kustomization \
+	  -ignore-filename-pattern 'platform/observability/config/' platform/observability
 	@scripts/check-badges.sh $(KAGENT_VERSION)
 
 .PHONY: validate
-validate: crds ## Server-side dry run of agents and demo against the real kagent CRDs
+validate: crds ## Server-side dry run of agents, demo and observability against the real kagent CRDs
 	kubectl apply --dry-run=server -k agents/
 	kubectl apply -f demo/namespace.yaml  # dry runs cannot target a namespace that does not exist yet
 	kubectl apply --dry-run=server -k demo/
+	kubectl apply -f platform/observability/namespace.yaml
+	kubectl apply --dry-run=server -k platform/observability
 
 .PHONY: rbac-check
 rbac-check: lab-context ## Fail if the installed tool server can do more than read (needs kagent installed)
