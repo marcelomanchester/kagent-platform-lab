@@ -1,0 +1,103 @@
+---
+# Egress allowlist for agent pods (ADR-0009). kagent labels every agent pod `app: kagent`
+# and `kagent: <agent name>`; the chart's own pods don't carry those labels.
+# `make netpol-check` proves with real traffic that these rules are enforced.
+#
+# Every agent, including ones added later: DNS, the controller and the model API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agents-baseline-egress
+  namespace: kagent
+  labels:
+    app.kubernetes.io/part-of: kagent-platform-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: kagent
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kagent
+              app.kubernetes.io/component: controller
+      ports:
+        - protocol: TCP
+          port: 8083
+    # NetworkPolicy matches addresses, not host names. These are the inbound IPv4 ranges
+    # Anthropic publishes for its API: https://platform.claude.com/docs/en/api/ip-addresses
+    # Another model provider needs its own ranges here.
+    - to:
+        - ipBlock:
+            cidr: 160.79.104.0/23
+        - ipBlock:
+            cidr: 153.61.224.0/22
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# Agents that use kagent-tool-server. Add an agent here when you give it those tools.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agents-to-tool-server
+  namespace: kagent
+  labels:
+    app.kubernetes.io/part-of: kagent-platform-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: kagent
+    matchExpressions:
+      - key: kagent
+        operator: In
+        values: ["k8s-triage-agent", "manifest-reviewer-agent"]
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kagent-tools
+      ports:
+        - protocol: TCP
+          port: 8084
+---
+# The coordinator calls its specialists directly. Add a specialist here when you register it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: coordinator-to-specialists
+  namespace: kagent
+  labels:
+    app.kubernetes.io/part-of: kagent-platform-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: kagent
+      kagent: platform-coordinator
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kagent
+            matchExpressions:
+              - key: kagent
+                operator: In
+                values: ["k8s-triage-agent", "manifest-reviewer-agent"]
+      ports:
+        - protocol: TCP
+          port: 8080

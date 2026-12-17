@@ -25,6 +25,10 @@ make down
 | `make rbac-check` fails on a lab created before ADR-0008 | `kubectl get clusterrolebinding \| grep kagent-tools` | Re-run `make kagent`: Helm replaces the cluster-admin role with the read-only one |
 | A target stops with `current kubectl context is …` | `kubectl config current-context` | The lab targets only run against the kind cluster: `kubectl config use-context kind-kagent-lab` |
 | `make eval` fails with `cluster changed: …` | `kubectl get events -n demo --sort-by=.lastTimestamp` | Find out who made the change. If it was you or a controller, run the eval again without touching `demo`. If it was an agent, check its `toolNames` and run `make rbac-check` |
+| `make netpol-check` says an agent `cannot reach` something it needs | `kubectl get networkpolicy -n kagent` | Add the agent to the matching policy in `agents/network-policies.yaml`, then run `make agents` |
+| `make netpol-check` says an agent `can reach` everything | `kubectl get networkpolicy -n kagent` | If the policies are missing, run `make agents`. If they are there, the cluster's network plugin doesn't enforce them: recreate the lab with the pinned kind image |
+| `make netpol-check` says the `control` pod cannot reach a target | `kubectl get pods -n kagent`, and the machine's own internet access | Fix the target first; the check can't tell blocked from down |
+| Every agent fails to reach the model API, and `make netpol-check` agrees | [Anthropic's published ranges](https://platform.claude.com/docs/en/api/ip-addresses) | Update the `ipBlock` entries in `agents/network-policies.yaml` |
 | UI not reachable | `kubectl get svc -n kagent kagent-ui` | Re-run `make ui`; make sure port 8080 is free |
 
 ## Rotate the API key

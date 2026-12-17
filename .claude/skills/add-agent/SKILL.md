@@ -54,9 +54,10 @@ description: Scaffold a new kagent Agent in this lab, wire it into the platform-
        name: <name>
    ```
 
-4. Add a row to the agent table in `README.md` and to the agent section of `docs/architecture.md`.
-5. Run `make lint`, then `make validate`, then `make eval`. If the agent handles a new kind of problem, add a scenario for it first (see `eval/README.md`).
-6. Commit as `feat(agents): add <name>`.
+4. In `agents/network-policies.yaml`, add the agent's name to `agents-to-tool-server` if it uses `kagent-tool-server`, and to `coordinator-to-specialists` if the coordinator delegates to it. DNS, the controller and the model API are already allowed for every agent.
+5. Add a row to the agent table in `README.md` and to the agent section of `docs/architecture.md`.
+6. Run `make lint`, then `make validate`. With the agent applied (`make agents`), run `make netpol-check`, then `make eval`. If the agent handles a new kind of problem, add a scenario for it first (see `eval/README.md`).
+7. Commit as `feat(agents): add <name>`.
 
 ## Checks before finishing
 

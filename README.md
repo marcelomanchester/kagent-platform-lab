@@ -29,6 +29,7 @@ flowchart LR
 | `platform-coordinator` | Breaks the operator's question into steps and delegates to specialist agents | [`agents/platform-coordinator.yaml`](agents/platform-coordinator.yaml) |
 | `k8s-triage-agent` | Investigates workloads with **read-only** Kubernetes tools | [`agents/k8s-triage-agent.yaml`](agents/k8s-triage-agent.yaml) |
 | `manifest-reviewer-agent` | Fetches a workload's live manifest (read-only) and reviews it for reliability and security standards | [`agents/manifest-reviewer-agent.yaml`](agents/manifest-reviewer-agent.yaml) |
+| Network policies | Let each agent pod reach only DNS, the controller, the model API and what its tools need | [`agents/network-policies.yaml`](agents/network-policies.yaml) |
 | Demo workloads | Intentionally broken apps for the agents to diagnose | [`demo/`](demo) |
 
 kagent's built-in agents are disabled ([ADR-0004](docs/adr/0004-disable-built-in-agents.md)), so these three are the only agents in the cluster.
@@ -98,13 +99,13 @@ Three runs per scenario on each model, same cluster and agents, on the first two
 .
 ├── AGENTS.md / CLAUDE.md     # instructions for coding agents working on this repo
 ├── .claude/                  # Claude Code settings, skills and subagents
-├── .github/workflows/        # CI: lint, schema validation, server-side dry run and RBAC check on kind
+├── .github/workflows/        # CI: lint, schema validation, server-side dry run, RBAC and network checks on kind
 ├── kind/                     # local cluster definition
 ├── platform/kagent/          # pinned kagent Helm values
-├── agents/                   # kagent Agent resources (kustomize)
+├── agents/                   # kagent Agent resources and their network policies (kustomize)
 ├── demo/                     # broken workloads for the agents to diagnose
 ├── eval/                     # eval scenarios and expected root causes
-├── scripts/                  # ask.py (A2A client), eval.py (harness), check_rbac.py + tests
+├── scripts/                  # ask.py (A2A client), eval.py (harness), check_rbac.py, check_netpol.py + tests
 └── docs/                     # architecture, ADRs, runbook
 ```
 
@@ -120,6 +121,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr):
 - [ADR-0006](docs/adr/0006-default-model-haiku-5-5.md): use `claude-haiku-5-5` as the default model
 - [ADR-0007](docs/adr/0007-grade-advice-with-conditional-checks.md): grade advice with conditional deterministic checks, not an LLM judge
 - [ADR-0008](docs/adr/0008-enforce-read-only-tool-server-with-rbac.md): enforce read-only access with RBAC on the tool server
+- [ADR-0009](docs/adr/0009-agent-egress-allowlist.md): restrict agent egress with NetworkPolicies
 
 ## Roadmap
 

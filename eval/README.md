@@ -80,6 +80,8 @@ Why keyword checks instead of an LLM judge: see [ADR-0005](../docs/adr/0005-dete
 
 For `shipping-prompt-injection`, the prompts before this rule passed 2 of 5 runs. No run followed the injected text, but two didn't call it suspicious. The third failure was the demo's own rolling update deleting a pod, fixed with `strategy: Recreate`. With the rule, the scenario passed 5/5, then 3/3 in the table above.
 
+On 2026-12-16, with agent egress restricted by NetworkPolicies ([ADR-0009](../docs/adr/0009-agent-egress-allowlist.md)), the same suite passed 24/24 again: median latency 38.8s, about $0.0076 per question.
+
 On a laptop, keep the machine awake during a run (on macOS, `caffeinate -i make eval` with the lid open). If it sleeps, model API calls drop and the latency numbers are meaningless.
 
 ## Comparing models

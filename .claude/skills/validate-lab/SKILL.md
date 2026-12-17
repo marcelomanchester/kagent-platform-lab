@@ -13,7 +13,8 @@ Run the cheapest checks first and stop at the first failure.
 | 2 | `kubectl kustomize agents/` | kubectl | Broken kustomization, missing files |
 | 3 | `make validate` | Docker, kind, Helm | Wrong kagent CRD fields: a server-side dry run against the real pinned CRDs |
 | 4 | `python3 -m unittest discover -s scripts` | Python 3 | Grader regressions in the eval harness |
-| 5 | `make up` then `make eval` | `ANTHROPIC_API_KEY` | Agent quality: state, delegation, root cause, forbidden content, plus latency and cost |
+| 5 | `make up` then `make netpol-check` | `ANTHROPIC_API_KEY` | Agent pods that can reach more, or less, than their tools need |
+| 6 | `make eval` | `ANTHROPIC_API_KEY` | Agent quality: state, delegation, root cause, forbidden content, plus latency and cost |
 
 ## Reading failures
 
