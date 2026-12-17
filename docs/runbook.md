@@ -29,7 +29,18 @@ make down
 | `make netpol-check` says an agent `can reach` everything | `kubectl get networkpolicy -n kagent` | If the policies are missing, run `make agents`. If they are there, the cluster's network plugin doesn't enforce them: recreate the lab with the pinned kind image |
 | `make netpol-check` says the `control` pod cannot reach a target | `kubectl get pods -n kagent`, and the machine's own internet access | Fix the target first; the check can't tell blocked from down |
 | Every agent fails to reach the model API, and `make netpol-check` agrees | [Anthropic's published ranges](https://platform.claude.com/docs/en/api/ip-addresses) | Update the `ipBlock` entries in `agents/network-policies.yaml` |
+| Dashboard shows "No data" | `kubectl get configmap kagent-controller -n kagent -o yaml`, and look for `OTEL_TRACING_ENABLED` | Ask a question first, and check the time range. If tracing is `"false"`, `make kagent` turned it off: run `make observability` |
+| Dashboard panels show an error | `kubectl logs -n observability deploy/tempo` | `empty ring` means Tempo's metrics generator is not running: check `metrics_generator` in `platform/observability/config/tempo.yaml` |
+| "Failed tool calls" is not zero | Open the span and read the call's arguments | A refused read (for example a Secret) is ADR-0008 working. Otherwise the object doesn't exist, or the agent called the tool wrongly |
 | UI not reachable | `kubectl get svc -n kagent kagent-ui` | Re-run `make ui`; make sure port 8080 is free |
+
+## Turn tracing off
+
+`make kagent` (with the API key set) applies the default values, which turns tracing off. Then delete the stack and the policy it added for the agents:
+
+```bash
+kubectl delete -k platform/observability
+```
 
 ## Rotate the API key
 

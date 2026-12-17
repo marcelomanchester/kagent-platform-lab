@@ -46,6 +46,7 @@ make up                        # kind cluster + kagent 0.10.7 + agents + demo wo
 make ask Q="Why is the checkout deployment in the demo namespace not ready?"
 make eval                      # score the agents on every demo scenario
 make ui                        # kagent UI on http://localhost:8080
+make observability             # optional: traces and a Grafana dashboard (make grafana)
 make down                      # delete the cluster
 ```
 
@@ -93,6 +94,18 @@ Agent quality is measured, not assumed. `make eval` runs every demo scenario and
 
 Three runs per scenario on each model, same cluster and agents, on the first two scenarios. The eval now has eight; the latest run on the default model passed **24/24** ([scorecard](eval/README.md#latest-result)). Haiku 5.5 keeps the pass rate at about a fifth of the cost, but it's slower and writes longer answers ([ADR-0006](docs/adr/0006-default-model-haiku-5-5.md)). On its first day the eval caught specialists sharing one session across investigations; isolating sessions cut cost per question by about 80% ([details](eval/README.md#what-the-eval-caught-on-day-one)). How it works and how to add scenarios: [`eval/README.md`](eval/README.md).
 
+## Observability
+
+`make observability` adds Tempo and Grafana and turns on agent tracing. `make grafana` opens a dashboard with latency, tokens, delegations and failed tool calls for each agent ([ADR-0010](docs/adr/0010-traces-with-tempo-and-grafana.md)). This is one pass of the eval, eight questions:
+
+![Grafana dashboard with time, tokens, delegations, tool calls and failed tool calls for each agent](docs/images/agent-dashboard.png)
+
+Every question is one trace, from the coordinator through each specialist to its tool calls:
+
+![Trace of one question: the coordinator calls the triage agent, which calls Kubernetes tools, then calls the manifest reviewer](docs/images/agent-trace.png)
+
+Traces contain prompts and cluster data, so tracing is off by default and only Grafana can read them.
+
 ## Repository layout
 
 ```
@@ -102,6 +115,7 @@ Three runs per scenario on each model, same cluster and agents, on the first two
 ├── .github/workflows/        # CI: lint, schema validation, server-side dry run, RBAC and network checks on kind
 ├── kind/                     # local cluster definition
 ├── platform/kagent/          # pinned kagent Helm values
+├── platform/observability/   # Tempo, Grafana and the agent dashboard (optional)
 ├── agents/                   # kagent Agent resources and their network policies (kustomize)
 ├── demo/                     # broken workloads for the agents to diagnose
 ├── eval/                     # eval scenarios and expected root causes
@@ -122,6 +136,7 @@ Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr):
 - [ADR-0007](docs/adr/0007-grade-advice-with-conditional-checks.md): grade advice with conditional deterministic checks, not an LLM judge
 - [ADR-0008](docs/adr/0008-enforce-read-only-tool-server-with-rbac.md): enforce read-only access with RBAC on the tool server
 - [ADR-0009](docs/adr/0009-agent-egress-allowlist.md): restrict agent egress with NetworkPolicies
+- [ADR-0010](docs/adr/0010-traces-with-tempo-and-grafana.md): observe agents with traces in Tempo, and derive metrics from them
 
 ## Roadmap
 
