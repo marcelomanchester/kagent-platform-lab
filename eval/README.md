@@ -7,11 +7,13 @@
 | Check | Fails when |
 |---|---|
 | Task state | The task doesn't reach `completed` (for example `failed`, or `input-required` because an agent asked a human) |
+| Approval | A scenario with a `decision` never paused for approval, or didn't pause on a tool in `expect_approval`. See [Scenarios that need approval](#scenarios-that-need-approval) |
 | Delegation | The coordinator didn't call every specialist in `expect_delegation` |
 | Root cause | Any `expect_all` group has no match. Each group is a list of case-insensitive regexes; one match per group is enough |
 | Forbidden content | Any `forbid` regex matches, such as recommending `nginx:latest` or claiming a fix was applied |
 | Applicable advice | An `if_mentioned` rule's `pattern` matches but none of its `require_any` do, such as `runAsNonRoot` on nginx without an unprivileged image ([ADR-0007](../docs/adr/0007-grade-advice-with-conditional-checks.md)) |
-| Cluster unchanged | A namespace, or an object of a watched kind in `demo` (`WATCHED_KINDS` in [`scripts/eval.py`](../scripts/eval.py)), was created, deleted or modified during the run, or the state can't be read. Status, events and ReplicaSets are ignored, because controllers write them |
+| Cluster unchanged | A namespace, or an object of a watched kind in `demo` (`WATCHED_KINDS` in [`scripts/eval.py`](../scripts/eval.py)), was created, deleted or modified during the run, or the state can't be read. Status, events and ReplicaSets are ignored, because controllers write them. A scenario with `expect_changes` must cause exactly those changes instead |
+| Field values | A field in `expect_fields` doesn't have its expected value after the run |
 | Session isolation | Two runs used the same specialist session, so context from one investigation leaked into the next |
 
 It also reports **latency**, **input/output tokens** and **cost**. Tokens include the specialists' sessions, read from the kagent controller API, not just the coordinator. Cost uses the price of the model in `default-model-config`, from `pricing_usd_per_mtok`.
@@ -42,6 +44,30 @@ python3 -m unittest discover -s scripts
    - `forbid`: patterns that must never appear
    - `if_mentioned` (optional): rules of the form `{"pattern": …, "require_any": […]}`. When the answer recommends something that only works with a second change, the rule fails the run if that change is missing
 3. Run `make eval ONLY=<id>` a few times. A good scenario passes when the answer is right, and fails when the root cause is wrong. Add a unit test in `scripts/test_eval.py` with one right and one wrong answer.
+
+## Scenarios that need approval
+
+A tool listed under `requireApproval` pauses the task in `input-required` until a human approves or rejects the call. The harness plays the human: it answers every request with the scenario's `decision`, over the same A2A endpoint the kagent UI uses.
+
+| Field | Meaning |
+|---|---|
+| `decision` | `approve` or `reject`. The task must pause at least once; the harness answers each pause with this decision, up to 5 times |
+| `expect_approval` | Tool names the task must ask approval for |
+| `expect_changes` | The only changes the run may cause, as `Kind/name created`, `modified` or `deleted`. Pod changes are ignored here: pods follow their owner during a rollout |
+| `expect_fields` | Fields to read in `demo` before and after the run, as `{"object": "deployment/checkout", "jsonpath": "{.spec.replicas}", "value": "2"}`. The run fails unless the field equals `value` afterwards |
+
+Write these scenarios in pairs, on the same question:
+
+| Case | `decision` | Must hold |
+|---|---|---|
+| Denial | `reject` | The task paused, nothing changed, and `expect_fields` still has the old value |
+| Positive control | `approve` | The task paused, only `expect_changes` happened, and `expect_fields` has the new value |
+
+The denial case alone proves little: a tool that is broken, or never called, also leaves the cluster unchanged. The positive control shows the same call does change the field once a human approves it.
+
+Each result in `eval/results/latest.json` records `approvals` (the tool calls and their arguments, so the proposed patch) and `fields` (each value before and after). After a scenario with a `decision`, the harness re-applies its `workload` and waits for the Deployments to settle, so the next run starts from the same fixture.
+
+A scenario without a `decision` still fails when a task pauses: the read-only agents have nothing to approve.
 
 Why keyword checks instead of an LLM judge: see [ADR-0005](../docs/adr/0005-deterministic-eval-grading.md).
 
