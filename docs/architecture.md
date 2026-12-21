@@ -66,6 +66,7 @@ Agent pods have an egress allowlist ([ADR-0009](adr/0009-agent-egress-allowlist.
 | All agents | Cluster DNS (53), the kagent controller (8083), the model API (443, Anthropic's published IPv4 ranges) | `agents-baseline-egress` |
 | `k8s-triage-agent`, `manifest-reviewer-agent` | The tool server (8084) | `agents-to-tool-server` |
 | `platform-coordinator` | The two specialists (8080) | `coordinator-to-specialists` |
+| All agents, while the observability stack is installed | Tempo (4317) | `agents-to-tempo`, in `platform/observability/` |
 
 `make netpol-check` proves this with real traffic. It starts a short-lived pod with the labels of each agent's real pods, tries a fixed set of destinations, and compares the result with the tools the agent declares. A control pod without agent labels must reach all of them, so a target that is down can't pass as blocked.
 
@@ -75,6 +76,21 @@ Not covered:
 - What an allowed destination does on an agent's behalf: the controller can call other agents, and the tool server can reach the Kubernetes API (read-only, see above).
 - Data sent out through DNS queries.
 - The first moments of a new pod, before the network plugin has seen it.
+
+## Observability
+
+Optional, installed by `make observability` ([ADR-0010](adr/0010-traces-with-tempo-and-grafana.md)). The kagent controller and every agent send OpenTelemetry traces to Tempo. Grafana reads them, and the dashboard computes its numbers from the same traces.
+
+| Span | What it shows |
+|---|---|
+| `invocation` | One agent run. On `platform_coordinator` it is one question |
+| `generate_content <model>` | One model call, with input and output tokens |
+| `execute_tool kagent__NS__<agent>` | A delegation. The specialist's own spans sit below it |
+| `execute_tool k8s_*` | A tool call, with its arguments. Status `error` if it failed |
+
+Service names use underscores: `platform_coordinator`, `k8s_triage_agent`, `manifest_reviewer_agent`.
+
+Traces contain prompts, tool output and answers. Only Grafana can read Tempo, only the `kagent` namespace can send to it, and no pod can connect to Grafana. Storage is temporary.
 
 ## Validation ladder
 

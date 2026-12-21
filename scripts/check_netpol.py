@@ -19,6 +19,7 @@ IMAGE = "busybox:1.37.0"
 CONTROL = "control"
 BASELINE = {"controller", "model-api"}
 TOOL_SERVER = "kagent-tool-server"
+TRACES = "traces"  # only a target while `make observability` has tracing on
 TIMEOUT = 180
 
 
@@ -41,6 +42,13 @@ def targets(namespace, agents):
         name = agent["metadata"]["name"]
         found[f"agent/{name}"] = (f"{name}.{namespace}", 8080)
     return found
+
+
+def tracing_on(deployment):
+    """True if the controller configured this agent's pods to export traces."""
+    return any(env["name"] == "OTEL_TRACING_ENABLED" and env.get("value") == "true"
+               for container in deployment["spec"]["template"]["spec"]["containers"]
+               for env in container.get("env") or [])
 
 
 def expected(agent):
@@ -79,11 +87,11 @@ def problems(agent, needs, reached, control):
     return found
 
 
-def agent_labels(deployments, agent):
-    """Return the labels of an agent's real pods, from its Deployment."""
+def deployment_of(deployments, agent):
+    """Return an agent's Deployment, which holds its real pod labels and settings."""
     for deployment in deployments:
         if deployment["metadata"]["name"] == agent:
-            return deployment["spec"]["template"]["metadata"].get("labels") or {}
+            return deployment
     raise RuntimeError(f"agent {agent} has no Deployment, so its pod labels are unknown")
 
 
@@ -152,12 +160,17 @@ def main(namespace):
     agents = json.loads(kubectl("get", "agents.kagent.dev", "-n", namespace, "-o", "json"))["items"]
     if not agents:
         sys.exit(f"no agents in namespace {namespace}: nothing to check")
-    where = targets(namespace, agents)
     deployments = json.loads(kubectl("get", "deployments", "-n", namespace, "-o", "json"))["items"]
     labels = {CONTROL: {"app.kubernetes.io/part-of": "kagent-platform-lab"}}
+    needs = {}
     for agent in agents:
         name = agent["metadata"]["name"]
-        labels[name] = agent_labels(deployments, name)
+        deployment = deployment_of(deployments, name)
+        labels[name] = deployment["spec"]["template"]["metadata"].get("labels") or {}
+        needs[name] = expected(agent) | ({TRACES} if tracing_on(deployment) else set())
+    where = targets(namespace, agents)
+    if any(TRACES in need for need in needs.values()):
+        where[TRACES] = ("tempo.observability", 4317)
     results = run_probes(namespace, labels, where)
     control = {target: results[CONTROL].get(target, False) for target in where}
 
@@ -165,7 +178,7 @@ def main(namespace):
                 for target, is_open in control.items() if not is_open]
     for agent in agents:
         name = agent["metadata"]["name"]
-        failures += problems(name, expected(agent), results[name], control)
+        failures += problems(name, needs[name], results[name], control)
         print(f"{name} reaches: {', '.join(sorted(t for t, o in results[name].items() if o))}")
     for failure in failures:
         print(f"FAIL  {failure}")

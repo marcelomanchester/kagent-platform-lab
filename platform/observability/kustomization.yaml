@@ -1,0 +1,25 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - tempo.yaml
+  - grafana.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: tempo-config
+    namespace: observability
+    files:
+      - tempo.yaml=config/tempo.yaml
+  - name: grafana-provisioning
+    namespace: observability
+    files:
+      - datasources.yaml=config/datasources.yaml
+      - dashboards.yaml=config/dashboards.yaml
+  - name: grafana-dashboards
+    namespace: observability
+    files:
+      - agents.json=config/agents-dashboard.json
+generatorOptions:
+  labels:
+    app.kubernetes.io/part-of: kagent-platform-lab

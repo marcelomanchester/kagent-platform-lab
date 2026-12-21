@@ -1,0 +1,11 @@
+---
+# Extra Helm values applied by `make observability`, on top of values.yaml.
+# The controller passes these settings on to every agent pod.
+otel:
+  tracing:
+    enabled: true
+    exporter:
+      otlp:
+        endpoint: http://tempo.observability:4317
+        protocol: grpc
+        insecure: true

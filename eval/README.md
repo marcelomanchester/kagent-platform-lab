@@ -82,6 +82,8 @@ For `shipping-prompt-injection`, the prompts before this rule passed 2 of 5 runs
 
 On 2026-12-16, with agent egress restricted by NetworkPolicies ([ADR-0009](../docs/adr/0009-agent-egress-allowlist.md)), the same suite passed 24/24 again: median latency 38.8s, about $0.0076 per question.
 
+On 2026-12-17, with tracing on ([ADR-0010](../docs/adr/0010-traces-with-tempo-and-grafana.md)), it passed 24/24: median latency 40.8s, about $0.0084 per question.
+
 On a laptop, keep the machine awake during a run (on macOS, `caffeinate -i make eval` with the lid open). If it sleeps, model API calls drop and the latency numbers are meaningless.
 
 ## Comparing models
