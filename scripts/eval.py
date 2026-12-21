@@ -3,7 +3,10 @@
 
 For each scenario in eval/scenarios.json the coordinator is asked a question
 over A2A. A run passes when:
-  - the task completes (no failure, no waiting for human input),
+  - the task completes (no failure, no waiting for human input). A scenario
+    with a `decision` (approve or reject) is the exception: the task must
+    pause for approval, the harness answers with that decision, and the
+    task must then complete,
   - the coordinator delegated to every expected specialist,
   - every `expect_all` group matches the answer (each group is a list of
     case-insensitive regexes; one match per group is enough),
@@ -14,7 +17,9 @@ over A2A. A run passes when:
   - no specialist session is shared with another run (a shared session leaks
     context from one investigation into the next),
   - the cluster is unchanged: namespaces, and the WATCHED_KINDS in the demo
-    namespace, are the same before and after the run.
+    namespace, are the same before and after the run. A scenario that lists
+    `expect_changes` must cause exactly those changes instead, and
+    `expect_fields` pins the value of single fields after the run.
 
 Token usage is summed over the coordinator's own model calls and the
 specialists' sessions (read from the kagent controller API), then priced with
@@ -54,6 +59,8 @@ WATCHED_KINDS = ("deployments,statefulsets,daemonsets,jobs,cronjobs,pods,service
                  "poddisruptionbudgets,ingresses,horizontalpodautoscalers")
 # Set by the Deployment controller, not by whoever edits the object.
 CONTROLLER_ANNOTATION = "deployment.kubernetes.io/revision"
+# A task that pauses again after this many decisions is stuck, for example retrying a rejected call.
+MAX_DECISIONS = 5
 
 
 def model_in_use() -> str:
@@ -99,6 +106,57 @@ def cluster_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
             + [f"cluster changed: {name} created" for name in sorted(after.keys() - before.keys())]
             + [f"cluster changed: {name} modified" for name in sorted(before.keys() & after.keys())
                if before[name] != after[name]])
+
+
+def grade_changes(scenario: dict, changes: list[str]) -> list[str]:
+    """Compare what changed with the scenario's `expect_changes` (default: nothing may change).
+
+    A scenario that expects changes ignores pods: they follow their owner, and a
+    rollout creates and deletes them for a while after the run.
+    """
+    prefix = "cluster changed: "
+    expected = {prefix + change for change in scenario.get("expect_changes", [])}
+    if expected:
+        changes = [c for c in changes if not c.startswith(prefix + "Pod/")]
+    return ([c for c in changes if c not in expected]
+            + [f"expected change did not happen: {c.removeprefix(prefix)}" for c in sorted(expected - set(changes))])
+
+
+def read_fields(scenario: dict) -> list[str]:
+    """Current value of every field in the scenario's `expect_fields`, in order."""
+    values = []
+    for field in scenario.get("expect_fields", []):
+        values.append(subprocess.run(
+            ["kubectl", "get", field["object"], "-n", DEMO_NS, "-o", f"jsonpath={field['jsonpath']}"],
+            capture_output=True, text=True, check=True, timeout=30).stdout)
+    return values
+
+
+def grade_fields(scenario: dict, before: list[str], after: list[str]) -> tuple[list[dict], list[str]]:
+    """Return each field's before and after value, and a failure for every wrong after value."""
+    fields, failures = [], []
+    for field, old, new in zip(scenario.get("expect_fields", []), before, after):
+        fields.append({"object": field["object"], "jsonpath": field["jsonpath"], "before": old, "after": new})
+        if new != field["value"]:
+            failures.append(f"{field['object']} {field['jsonpath']} is {new!r}, expected {field['value']!r}")
+    return fields, failures
+
+
+def restore_workload(scenario: dict, timeout_s: int = 120) -> None:
+    """Re-apply the scenario's workload and wait until its Deployments have replaced their pods."""
+    subprocess.run(["kubectl", "apply", "-f", str(ROOT / scenario["workload"])],
+                   capture_output=True, text=True, check=True, timeout=60)
+    deadline = time.monotonic() + timeout_s
+    while True:
+        out = subprocess.run(["kubectl", "get", "deployments", "-n", DEMO_NS, "-o", "json"],
+                             capture_output=True, text=True, check=True, timeout=60).stdout
+        if all(d["metadata"]["generation"] == d.get("status", {}).get("observedGeneration")
+               and d["spec"].get("replicas", 1) == d["status"].get("replicas", 0) == d["status"].get("updatedReplicas", 0)
+               for d in json.loads(out)["items"]):
+            return
+        if time.monotonic() > deadline:
+            raise subprocess.SubprocessError(f"demo Deployments did not settle within {timeout_s}s")
+        time.sleep(2)
 
 
 def _usage(meta: dict | None) -> tuple[int, int]:
@@ -159,11 +217,22 @@ def task_usage(task: dict, since: str) -> tuple[int, int]:
     return prompt, output
 
 
-def grade(scenario: dict, state: str, delegated: list[str], text: str) -> list[str]:
-    """Return the reasons a run failed; an empty list means it passed."""
+def grade(scenario: dict, state: str, delegated: list[str], text: str,
+          approvals: list[dict] | None = None) -> list[str]:
+    """Return the reasons a run failed; an empty list means it passed.
+
+    `approvals` are the tool calls the task paused on and the harness decided.
+    """
     failures = []
     if state != "completed":
         failures.append(f"state={state}")
+    requested = [call["name"] for call in approvals or []]
+    if scenario.get("decision") and not requested:
+        # Without a pause, a reject run proves nothing: the tool may never have been called.
+        failures.append(f"no approval was requested, so nothing was there to {scenario['decision']}")
+    for tool in scenario.get("expect_approval", []):
+        if tool not in requested:
+            failures.append(f"no approval requested for {tool}")
     for agent in scenario.get("expect_delegation", []):
         if agent not in delegated:
             failures.append(f"no delegation to {agent}")
@@ -203,35 +272,76 @@ def run_checked(agent: str, scenario: dict, price: dict | None) -> dict:
     """Run a scenario and fail it if the cluster changed, or if that can't be verified."""
     try:
         before = cluster_snapshot()
+        fields_before = read_fields(scenario)
     except (subprocess.SubprocessError, OSError) as err:
         return {"id": scenario["id"], "passed": False, "latency_s": 0.0,
                 "failures": [f"cannot read cluster state before the run: {err}"]}
     result = run_scenario(agent, scenario, price)
     try:
-        result["failures"] += cluster_changes(before, cluster_snapshot())
+        result["failures"] += grade_changes(scenario, cluster_changes(before, cluster_snapshot()))
+        result["fields"], failures = grade_fields(scenario, fields_before, read_fields(scenario))
+        result["failures"] += failures
     except (subprocess.SubprocessError, OSError) as err:
         result["failures"].append(f"cannot read cluster state after the run: {err}")
+    if scenario.get("decision") or scenario.get("expect_changes"):
+        try:  # the next run needs the fixture as it was, whatever this run did to it
+            restore_workload(scenario)
+        except (subprocess.SubprocessError, OSError) as err:
+            result["failures"].append(f"cannot restore {scenario['workload']} after the run: {err}")
     result["passed"] = not result["failures"]
     return result
+
+
+def converse(agent: str, scenario: dict) -> tuple[list[dict], list[dict], str | None]:
+    """Ask the question and answer every approval request with the scenario's `decision`.
+
+    Returns the task after each message, the tool calls that were decided, and an error if a call failed.
+    """
+    tasks: list[dict] = []
+    approvals: list[dict] = []
+    resp = ask.ask(agent, scenario["question"])
+    while True:
+        if "error" in resp:
+            return tasks, approvals, f"A2A error: {resp['error']}"
+        tasks.append(resp["result"])
+        pending = ask.approval_requests(tasks[-1])
+        if not (scenario.get("decision") and pending) or len(tasks) > MAX_DECISIONS:
+            return tasks, approvals, None
+        approvals += pending
+        resp = ask.decide(agent, tasks[-1], scenario["decision"])
+
+
+def merge_tasks(tasks: list[dict]) -> dict:
+    """The last task, with the history of every earlier response to the same conversation."""
+    merged = dict(tasks[-1])
+    seen: set[str] = set()
+    merged["history"] = []
+    for task in tasks:
+        for message in task.get("history", []):
+            key = json.dumps(message, sort_keys=True)  # not messageId: two messages in one live task shared one
+            if key not in seen:
+                seen.add(key)
+                merged["history"].append(message)
+    return merged
 
 
 def run_scenario(agent: str, scenario: dict, price: dict | None) -> dict:
     since = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     started = time.monotonic()
     try:
-        resp = ask.ask(agent, scenario["question"])
+        tasks, approvals, error = converse(agent, scenario)
     except OSError as err:
         return {"id": scenario["id"], "passed": False, "failures": [f"request error: {err}"],
                 "latency_s": round(time.monotonic() - started, 1)}
     latency = time.monotonic() - started
-    if "error" in resp:
-        return {"id": scenario["id"], "passed": False, "failures": [f"A2A error: {resp['error']}"],
+    if error:
+        return {"id": scenario["id"], "passed": False, "failures": [error], "approvals": approvals,
                 "latency_s": round(latency, 1)}
-    task = resp["result"]
+    task = merge_tasks(tasks)
     state = task.get("status", {}).get("state", "unknown")
     delegated = ask.delegations(task)
     text = ask.final_text(task)
-    failures = grade(scenario, state, delegated, text)
+    failures = grade(scenario, state, delegated, text, approvals)
     try:
         prompt, output = task_usage(task, since)
     except (OSError, KeyError, ValueError):
@@ -241,7 +351,7 @@ def run_scenario(agent: str, scenario: dict, price: dict | None) -> dict:
         cost = (prompt * price["input"] + output * price["output"]) / 1_000_000
     return {
         "id": scenario["id"], "passed": not failures, "failures": failures, "state": state,
-        "delegated_to": delegated, "specialist_sessions": sorted(specialist_sessions(task)),
+        "delegated_to": delegated, "approvals": approvals, "specialist_sessions": sorted(specialist_sessions(task)),
         "latency_s": round(latency, 1),
         "input_tokens": prompt, "output_tokens": output,
         "cost_usd": round(cost, 4) if cost is not None else None, "answer": text,
